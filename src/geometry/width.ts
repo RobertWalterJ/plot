@@ -5,7 +5,7 @@
  * average, and a pocket a person could stand in, at the end of a hair 600 m long, averages out to a hair. Land is therefore
  * tried with a circle: trimmed all round by half a width, what is left is every place at least that wide. Pure functions.
  */
-import { bounds, intersection, offset, offsetRound, polygonArea, totalArea, type Polygon } from './index.ts';
+import { bounds, intersection, offset, offsetRound, polygonArea, type Polygon } from './index.ts';
 
 /**
  * The widest that rounding can leave (m). Every boolean operation puts coordinates on a grid of a millionth of a metre, so one
@@ -32,9 +32,11 @@ const middles = (p: Polygon, width: number): { at: Polygon[]; x: number; y: numb
   const b = bounds(p.outer), r = (width / 2) * UP;
   return { at: b.maxX - b.minX < width || b.maxY - b.minY < width ? [] : offsetRound([scaled(p, UP, -b.minX, -b.minY)], -r, r / 1000), x: b.minX, y: b.minY };
 };
+/** The area of a piece (m2) read from the corner of its box. Read from map coordinates, millions of metres out, the sums round to half a thousandth of a square metre: more than all of what is measured here. */
+export const areaHere = (p: Polygon): number => { if (p.outer.length < 3) return 0; const b = bounds(p.outer); return polygonArea(scaled(p, 1, -b.minX, -b.minY)); };
 const outline = (p: Polygon) => [p.outer, ...p.holes].reduce((s, r) => s + r.reduce((l, a, i) => { const b = r[(i + 1) % r.length]!; return l + Math.hypot(b.x - a.x, b.y - a.y); }, 0), 0);
 /** The average width: never more than the widest place where the land has no hole in it, so a quick yes. */
-const average = (p: Polygon) => { const l = outline(p); return l > 0 ? (2 * polygonArea(p)) / l : 0; };
+const average = (p: Polygon) => { const l = outline(p); return l > 0 ? (2 * areaHere(p)) / l : 0; };
 
 /** Whether no place on it is as wide as this: a line, not land. */
 export const isLine = (p: Polygon, width: number = ROUNDING_WIDTH): boolean => p.outer.length < 3 || ((p.holes.length > 0 || average(p) <= width * 1.01) && !middles(p, width).at.length);
@@ -52,9 +54,9 @@ export function widest(p: Polygon): number {
 
 /** The parts of it that are wider than this, each by itself, without the hair that joins them; and the area of that hair. */
 export function widePlaces(p: Polygon, width: number = ROUNDING_WIDTH): { places: Polygon[]; hair: number } {
-  const area = Math.max(0, polygonArea(p)), { at, x, y } = middles(p, width);
+  const area = Math.max(0, areaHere(p)), { at, x, y } = middles(p, width);
   if (!at.length) return { places: [], hair: area };
-  const found = intersection(offset(at, width * UP).map((q) => scaled(scaled(q, 1 / UP, 0, 0), 1, x, y)), [p]).filter((q) => !isLine(q, width / 2)), hair = area - totalArea(found);
+  const found = intersection(offset(at, width * UP).map((q) => scaled(scaled(q, 1 / UP, 0, 0), 1, x, y)), [p]).filter((q) => !isLine(q, width / 2)), hair = area - found.reduce((n, q) => n + areaHere(q), 0);
   // All of it: the outline as it was, not as it comes back from the trial.
   return found.length === 1 && hair < width * width ? { places: [p], hair: 0 } : { places: found, hair: Math.max(0, hair) };
 }

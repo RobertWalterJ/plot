@@ -1,3 +1,4 @@
+import { tookLand } from '../../src/generators/lots/validity.ts';
 import { describe, expect, it } from 'vitest';
 import { difference, intersection, offset, polygon, pt, totalArea } from '../../src/geometry/index.ts';
 import { generateRoads, type Centreline } from '../../src/generators/roads/index.ts';
@@ -44,7 +45,7 @@ describe('irregular sites', () => {
     expect(res.lots.length).toBeGreaterThan(40);
     // Every by-law rule is met on every lot. A lot that took leftover street land may break the generator's own shape
     // rules, and only that lot: it is marked for review (maintainer decision 2026-12-22).
-    const review = new Set(res.lots.filter((l) => l.review).map((l) => l.id));
+    const review = new Set(res.lots.filter(tookLand).map((l) => l.id));
     // Two lone semis are held for the person's action since townhouse rows keep to straight streets (OPEN_QUESTIONS Y38):
     // none before, but 6,300 m² of land then stood unresolved, and none does now. A third lot is marked for review, not two. Target 0.
     // Three held and four for review since street lines keep no hairs along curves (2026-12-26): two lone townhouses on land under
@@ -77,12 +78,12 @@ describe('irregular sites', () => {
     // Some lots run past the 40 m maximum depth to take leftover land, none past the depth grace.
     const past = offset(roads.row, 40 + 0.05), reach = offset(roads.row, 40 * (1 + ORPHAN_DEPTH_GRACE) + 0.05);
     expect(res.lots.some((l) => totalArea(difference([l.polygon], past)) > 1)).toBe(true);
-    expect(res.lots.filter((l) => !l.review).every((l) => totalArea(difference([l.polygon], reach)) <= 1)).toBe(true);
+    expect(res.lots.filter((l) => !tookLand(l)).every((l) => totalArea(difference([l.polygon], reach)) <= 1)).toBe(true);
   });
 
   it('puts no hairline strip in a lot marked for review', () => {
     // A piece here has a strip along the street in front of the corner lot beside it: no lot takes it, so it stays red.
-    for (const l of res.lots.filter((x) => x.review)) {
+    for (const l of res.lots.filter(tookLand)) {
       expect(totalArea(difference([l.polygon], offset(offset([l.polygon], -0.5), 0.501)))).toBeLessThanOrEqual(1);
     }
   });
@@ -90,7 +91,7 @@ describe('irregular sites', () => {
   it('merges short lots at irregular block ends rather than leaving them below the minimum', () => {
     // The Phase 8 cutter widens or drops a lot until the whole run passes, so no lot is left short to be merged; any
     // lot that did take in land still passes.
-    expect(res.lots.filter((l) => !l.review && !held.has(l.id)).every((l) => l.status === 'pass')).toBe(true);
+    expect(res.lots.filter((l) => !tookLand(l) && !held.has(l.id)).every((l) => l.status === 'pass')).toBe(true);
     expect(res.lots.filter((l) => l.merged && !held.has(l.id)).every((l) => l.status === 'pass')).toBe(true);
   });
 });

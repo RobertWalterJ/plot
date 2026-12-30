@@ -19,7 +19,7 @@ const ask = (): Doc => {
 const propose = (doc: Doc) => { const ids = defaultPresetIds(doc); return curvedStreets(doc, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids)); };
 
 describe('a pond nobody asked for', () => {
-  const doc = ask(), r = propose(doc), drawn: Doc = { ...doc, streets: r.streets, planned: r.planned, openSpace: r.openSpace, brief: r.brief };
+  const doc = ask(), r = propose(doc), drawn: Doc = { ...doc, streets: r.streets, planned: r.planned, openSpace: r.openSpace, brief: r.brief, ...(r.frame ? { frame: r.frame } : {}) };
   const st = useStore.getState;
   beforeEach(() => { st().reset(); st().run('Site', drawn); });
 

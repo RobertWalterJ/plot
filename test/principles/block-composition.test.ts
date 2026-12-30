@@ -92,9 +92,11 @@ describe('a block 100 m deep between two streets', () => {
 });
 
 describe('a deep block with one street', () => {
-  it('starts from a lot that does not work, and ends with none', () => {
+  // Until 2026-12-30 three of these four lots counted as lots no house plan fits, because each carried a note about its depth. A
+  // house fits on every one. What is wrong with them is that half their land has no use, and that is what is measured now (SPEC 26.16).
+  it('starts from lots with half their land idle, and ends with next to none', () => {
     const r = run(oneStreet(), (t) => t.kind === 'rows'), o = r.options[0]!; expect(typeof r.at).toBe('string');
-    expect(o.now.poor).toBeGreaterThan(1); expect(o.then.poor + o.then.relief).toBe(0); expect(o.then.lots).toBeGreaterThan(o.now.lots); expect(complete(o)).toBe(true);
+    expect(o.now.poor).toBe(0); expect(o.now.deep / o.now.inLots).toBeGreaterThan(0.4); expect(o.then.deep / o.then.inLots).toBeLessThan(0.05); expect(o.then.poor + o.then.relief).toBe(0); expect(o.then.lots).toBeGreaterThan(o.now.lots); expect(complete(o)).toBe(true);
   }, 60_000);
 });
 

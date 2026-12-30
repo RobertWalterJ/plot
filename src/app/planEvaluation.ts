@@ -104,8 +104,9 @@ export function evaluatePlan(doc: Doc, roads: Pick<RoadResult, 'row'>, f: Laid, 
   const lots = land ? f.lots.filter((l) => inside(l.polygon, land) > l.area / 2) : f.lots, short = lots.filter((l) => l.status !== 'pass'), noHouse = lots.filter(noHouseFits);
   const deep = lots.flatMap((l) => deepLot(l, doc, chosen) ?? []), sum = (of: readonly DeepLot[]) => of.reduce((s, d) => s + d.past, 0);
   const placed = (f.placed ?? []).filter((b) => (blocks ? blocks.includes(b.id) : !land || inside(b.polygon, land) > polygonArea(b.polygon) / 2)), build = placed.filter((b) => (HOME_USES as readonly string[]).includes(b.use)), empty = build.filter((b) => !arranged(b));
-  const open = f.remnants.filter(undecided).flatMap((r) => (land ? intersection([r.polygon], [...land]) : [r.polygon])).filter((p) => polygonArea(p) > 0);
-  const held = [...f.remnants.filter((r) => !!r.use && LATER_USES.includes(r.use!)).map((r) => r.polygon), ...otherBlocks(doc).filter((b) => LATER_USES.includes(b.program ?? '')).map((b) => b.polygon)];
+  // A whole block nobody has given a use is undecided too, as the land account has it.
+  const others = otherBlocks(doc), open = [...f.remnants.filter(undecided), ...others.filter((b) => !b.program)].flatMap((r) => (land ? intersection([r.polygon], [...land]) : [r.polygon])).filter((p) => polygonArea(p) > 0);
+  const held = [...f.remnants.filter((r) => !!r.use && LATER_USES.includes(r.use!)).map((r) => r.polygon), ...others.filter((b) => LATER_USES.includes(b.program ?? '')).map((b) => b.polygon)];
   const laid = build.filter(arranged).flatMap(usesOf);
   return {
     depth, lots: lots.length, homes: lots.reduce((n, l) => n + l.units, 0) + build.filter(arranged).reduce((n, b) => n + b.homes, 0),

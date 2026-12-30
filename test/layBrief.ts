@@ -14,6 +14,6 @@ export const layBrief = (style: 'hierarchy' | 'grid' | 'cluster', brief: BriefIt
   const base = layoutStreets([...SAMPLE_SUBURB_SITE], 'propose', 'curvilinear', style, SAMPLE_SUBURB_ACCESS).doc;
   const ask: Doc = { ...base, ...more, brief, openSpace: [], streets: [] }, ids = defaultPresetIds(ask);
   const r = curvedStreets(ask, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids));
-  const doc: Doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned }, roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea });
+  const doc: Doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned, ...(r.frame ? { frame: r.frame } : {}) }, roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea });
   return { doc, roads, fab: computeFabric(fabricRequest(doc, roads)) };
 };

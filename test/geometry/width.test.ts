@@ -3,7 +3,7 @@ import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { difference, polygon, polygonArea, pt, rect, rotatePolygon, totalArea, type Polygon } from '../../src/geometry/index.ts';
 import { landCheck } from '../../src/geometry/landCheck.ts';
-import { isLine, ROUNDING_WIDTH, widePlaces, widest } from '../../src/geometry/width.ts';
+import { areaHere, isLine, ROUNDING_WIDTH, widePlaces, widest } from '../../src/geometry/width.ts';
 
 const close = (a: number, b: number) => expect(Math.abs(a / b - 1), `${a} for ${b}`).toBeLessThan(0.02);
 /** A hair along a line, with pockets on it. A pocket is a box of a width and a height, at a distance along. */
@@ -50,6 +50,15 @@ describe('rounding and real faults', () => {
     // Beyond the site, on its north side.
     expect(kinds([{ outer: [pt(0, 0), pt(600, 0), pt(600, 20), pt(599.903, 20), pt(599.903, 20.103), pt(599.8, 20.103), pt(599.8, 20 + 2e-6), pt(0, 20 + 2e-6)], holes: [] }])).toEqual([['outside', 11]]);
     expect(landCheck([site], [{ name: '', polygon: site }]).rounding.strips).toBe(0);
+  });
+  it('reads the same at map coordinates as near nought', () => {
+    // On a coarse grid (1/1024 m) both places are exact, so only the reading can differ.
+    const g = 1 / 1024, off = (p: Polygon) => ({ outer: p.outer.map((q) => pt(q.x + 612345, q.y + 4845678)), holes: [] });
+    for (const p of [rect(0, 0, 300 * g, g), rect(0, 0, 40, 2 * g), chain(500, g, [{ at: 499, w: 100 * g, h: 100 * g }])]) {
+      close(widest(off(p)), widest(p)); expect(areaHere(off(p))).toBe(areaHere(p)); expect(widePlaces(off(p)).places.length).toBe(widePlaces(p).places.length);
+    }
+    // A hair two millionths wide, as rounding leaves one, was reported as some two thousandths of a metre.
+    const hair = off(rect(0, 0, 0.3, 2e-6)); expect(widest(hair)).toBeLessThan(ROUNDING_WIDTH); expect(isLine(hair)).toBe(true);
   });
   it('is the limit it says, from both sides', () => {
     for (const long of [1, 60, 3000]) { expect(isLine(rect(0, 0, long, ROUNDING_WIDTH * 0.9))).toBe(true); expect(isLine(rect(0, 0, long, ROUNDING_WIDTH * 1.1))).toBe(false); }

@@ -90,7 +90,8 @@ describe('a fixed block out of step with what is across the main street', () => 
     expect(move(park)).toBeDefined();
     first.planned.forEach(addsOnly);
     const to = park.offer!.ring, by = pt(to[0]!.x - PARK[0]!.x, to[0]!.y - PARK[0]!.y);
-    to.forEach((q, i) => { expect(q.x - PARK[i]!.x).toBeCloseTo(by.x, 6); expect(q.y - PARK[i]!.y).toBeCloseTo(by.y, 6); });
+    // To the grid places are held to, a millionth of a metre. It was half of that, which two rounded places cannot promise.
+    to.forEach((q, i) => { expect(Math.abs(q.x - PARK[i]!.x - by.x)).toBeLessThan(3e-6); expect(Math.abs(q.y - PARK[i]!.y - by.y)).toBeLessThan(3e-6); });
     expect(Math.hypot(by.x, by.y)).toBeLessThanOrEqual(36);
     // Along the main street, and clear of the other fixed block and the streets.
     expect(Math.abs(by.x * (STREETS[2]!.points[1]!.y - STREETS[2]!.points[0]!.y) - by.y * (STREETS[2]!.points[1]!.x - STREETS[2]!.points[0]!.x)) / 400).toBeLessThan(0.05);

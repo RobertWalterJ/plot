@@ -53,11 +53,12 @@ Mathematical optimization follows round 3, once the measures and alternatives it
 ### After G0-A (2026-12-29)
 
 - **Blocks with holes and in several parts.** Drawing one is refused for now (SPEC 26.14). To do: a block, a reserve and a site boundary that keep their holes and parts through the project file, editing, the schedule, planting, grading and every export, and older projects that open unchanged.
-- **G0-B: a plan that does not depend on how the site was written down.** Measure nine sites in ten forms each: moved, turned, and listed from another corner. Find the causes (coordinates, the order of decisions, where a face or a block starts) before choosing a remedy. Where a real difference of place, direction or surroundings matters, it stays.
+- **G0-B: a plan that does not depend on how the site was written down.** Built (SPEC 26.15), with `npm run forms` to measure it. To do: outlines that differ by a centimetre or more, which are different sites and can still settle a close choice the other way.
 - **Block numbers for every block.** A block with a use but no lots has a line in the schedule and no number on the drawing (roadmap, C35).
-- **G0-B: one evaluator** on the finished plan as it is stored now, used for a layout, a redesign, a hand edit and a design judged again. A chosen design is kept when a rule changes.
-- **G0-B: choosing between redesigns** by the whole block and what is asked of it, not by the leftover piece alone.
-- **Lanes and walking.** Public rear lane, private condominium lane, garage access from a lane, and links to the wider walking network, each recorded by itself.
+- **G0-B: one evaluator.** Built (SPEC 26.16), used for a layout, an alternative, a redesign, a chosen design, a hand edit, the statistics and the exports. A chosen design is in the project, and is kept when a rule changes (SPEC 26.9). To do: a depth wanted for each type of home.
+- **G0-B: choosing between redesigns** by the whole block. Built (SPEC 26.16).
+- **E3: lots that hand land back to the streets.** The streets are chosen before a lot is cut, from land out of reach and length of street. Where the lots then come out too deep, or land is left, nothing goes back to try other streets. E3 is where that belongs.
+- **Lanes and walking.** Each kind is recorded by itself (SPEC 26.16). To do: lanes lengthened or moved to reach every home that may face a road outside.
 
 ## Capabilities to restore and hold
 

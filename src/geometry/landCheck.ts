@@ -3,8 +3,8 @@
  * beyond it. The three are measured apart, on the shapes themselves. A total that balances proves none of them: an
  * overlap and a gap of one size cancel. Pure functions; nothing is mended here.
  */
-import { bounds, difference, intersection, misread, polygonArea, totalArea, union, type Polygon } from './index.ts';
-import { DROPPED, isLine, ROUNDING_WIDTH, widePlaces, widest } from './width.ts';
+import { bounds, difference, intersection, misread, union, type Polygon } from './index.ts';
+import { areaHere, DROPPED, isLine, ROUNDING_WIDTH, widePlaces, widest } from './width.ts';
 
 export interface LandPiece { /** What it is called on the plan. */ name: string; polygon: Polygon; /** What sort of land it is, for telling one overlap from another (`worsened`). */ sort?: string }
 /** `broken`: no area can be read from it. `crossed`: its outline goes round some land twice, or the wrong way. */
@@ -19,13 +19,13 @@ export interface LandCheck {
 
 const ORDER: readonly LandFaultKind[] = ['broken', 'crossed', 'overlap', 'outside', 'gap'];
 /** Whether every corner is a number and the outline goes round something. One that does not has no area to say so by. A hair left by rounding is a shape, and is counted as rounding. */
-const readable = (p: Polygon) => [p.outer, ...p.holes].every((r) => r.every((q) => Number.isFinite(q?.x) && Number.isFinite(q?.y))) && union([p]).some((q) => polygonArea(q) > 0);
+const readable = (p: Polygon) => [p.outer, ...p.holes].every((r) => r.every((q) => Number.isFinite(q?.x) && Number.isFinite(q?.y))) && union([p]).some((q) => areaHere(q) > 0);
 
 export function landCheck(site: readonly Polygon[], pieces: readonly LandPiece[]): LandCheck {
   const faults: LandFault[] = [], rounding = { strips: 0, area: 0, width: 0 };
   const note = (kind: LandFaultKind, ps: readonly Polygon[], of: number[] | ((p: Polygon) => number[])) => { for (const p of ps) {
     const { places, hair } = widePlaces(p);
-    for (const polygon of places) faults.push({ kind, polygon, area: polygonArea(polygon), width: widest(polygon), of: typeof of === 'function' ? of(polygon) : of });
+    for (const polygon of places) faults.push({ kind, polygon, area: areaHere(polygon), width: widest(polygon), of: typeof of === 'function' ? of(polygon) : of });
     if (!hair) continue;
     rounding.strips++; rounding.area += hair;
     // Where a real place was cut out of it, the rest is as wide as the limit at most, where the two met.
@@ -36,7 +36,7 @@ export function landCheck(site: readonly Polygon[], pieces: readonly LandPiece[]
   // A site that crosses itself has an area that is not the land inside it, so nothing measured against it can be trusted.
   for (const p of ground) note('crossed', misread(p), []);
   const all = pieces.map((p, i) => (readable(p.polygon) ? p.polygon : (unread(p.polygon, [i]), null))), whole = all.filter((p) => p !== null), box = all.map((p) => p && bounds(p.outer));
-  all.forEach((p, i) => { if (!p) return; note('crossed', misread(p), [i]); if (isLine(p)) { rounding.strips++; rounding.area += polygonArea(p); rounding.width = Math.max(rounding.width, widest(p)); } });
+  all.forEach((p, i) => { if (!p) return; note('crossed', misread(p), [i]); if (isLine(p)) { rounding.strips++; rounding.area += areaHere(p); rounding.width = Math.max(rounding.width, widest(p)); } });
   // Each pair whose boxes meet, found by sweeping from the left.
   const order = all.map((_, i) => i).filter((i) => box[i]).sort((a, b) => box[a]!.minX - box[b]!.minX || a - b);
   let open: number[] = [];
@@ -82,7 +82,7 @@ export const gapsFilled = (w: Wrongs, land: readonly Polygon[]): Wrongs => ({ ..
  */
 export function worsened(now: Wrongs, ...before: readonly Wrongs[]): { kind: LandFaultKind; polygon: Polygon }[] {
   const out: { kind: LandFaultKind; polygon: Polygon }[] = [];
-  const beyond = (kind: LandFaultKind, ps: readonly Polygon[] | undefined, known: readonly Polygon[]) => { if (ps?.length) for (const p of known.length ? difference(ps, known) : ps) for (const polygon of widePlaces(p).places) if (kind !== 'gap' || polygonArea(polygon) > DROPPED) out.push({ kind, polygon }); };
+  const beyond = (kind: LandFaultKind, ps: readonly Polygon[] | undefined, known: readonly Polygon[]) => { if (ps?.length) for (const p of known.length ? difference(ps, known) : ps) for (const polygon of widePlaces(p).places) if (kind !== 'gap' || areaHere(polygon) > DROPPED) out.push({ kind, polygon }); };
   for (const [k, ps] of now.broken) for (const polygon of ps.slice(Math.max(0, ...before.map((w) => w.broken.get(k)?.length ?? 0)))) out.push({ kind: 'broken', polygon });
   for (const kind of ['crossed', 'outside', 'gap'] as const) beyond(kind, now[kind], before.flatMap((w) => w[kind]));
   for (const [sorts, ps] of now.overlap) beyond('overlap', ps, before.flatMap((w) => w.overlap.get(sorts) ?? []));

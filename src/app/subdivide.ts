@@ -15,7 +15,7 @@ import { isLine } from '../geometry/width.ts';
 import { requireSound } from '../geometry/outline.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, LotCache, MIX_GAP, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { measureLots, type LotShape } from '../generators/lots/index.ts';
-import { LONG_REVIEW } from '../generators/lots/index.ts';
+import { tookLand } from '../generators/lots/validity.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE, UNREACHED_LAND } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
@@ -30,7 +30,7 @@ import { generateParking, rowStandards } from '../generators/parking/index.ts';
 import type { ParkingLayout, ParkingParams } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { generateRoadsIn } from '../generators/roads/inFrame.ts';
-import { inFrame, type SiteFrame } from '../geometry/siteFrame.ts';
+import { eachInFrame, inFrame, type SiteFrame } from '../geometry/siteFrame.ts';
 import { lotStepsIn, madeIn } from '../generators/lots/inFrame.ts';
 import { walk, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode, OverrideLayer, Violation } from '../rules/index.ts';
@@ -489,9 +489,13 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
   return (yield* layoutSteps(q, cache)) ?? (yield* layoutSteps({ ...q, hand: { cells: hand.cells, base: hand.cells.filter((c) => c.typology) } }, cache, true)) ?? (yield* layoutSteps(plain, cache))!;
 }
 
+/** The work on shapes a layout is put together with. Done on the sheet's grid, the hairs it leaves on a curve were others each way a site was turned, and the lots followed them (SPEC 26.15). */
+const SHAPES = { union, difference, intersection, offset, bufferLine, bridged, laneCuts, clusterOpenSpace, takesRows };
+
 /** One layout of the plan. Null where the edited lots do not lie over it; `refit` keeps those that still have their land. */
 function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Generator<LotStep, FabricResult | null, void> {
   const framed = q.frame ? inFrame(q.frame) : null, once = <I, O>(name: string, input: I, make: (i: I) => O): O => { const own = madeIn(framed, make), of = framed ? `${name}/${JSON.stringify(q.frame)}` : name; return cache ? cache.once(of, input, own) : own(input); };
+  const { union, difference, intersection, offset, bufferLine, bridged, laneCuts, clusterOpenSpace, takesRows } = framed ? eachInFrame(framed, SHAPES) : SHAPES;
   const notes: string[] = [];
   const lots: PlacedLot[] = [];
   const remnants: FabricResult['remnants'] = [];
@@ -537,7 +541,8 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
       const grown = offset([p], RESERVED_HAIRLINE);
       const home = reservedBlocks.filter((r) => !r.planned || !res.some((x) => x.planned?.held && x.planned.id === r.planned)).map((r) => ({ r, touch: totalArea(intersection(grown, [r.polygon])) })).sort((a, b) => b.touch - a.touch)[0];
       const u = home && home.touch > 0 ? union([home.r.polygon], [p]) : [];
-      if (u.length !== 1) return polygonArea(p) > 0;
+      // Under a square millimetre is no land, here as below: whether such a speck came out as nothing or as next to nothing turned on the last digit.
+      if (u.length !== 1) return polygonArea(p) > 1e-6;
       home!.r.polygon = u[0]!;
       return false;
     }).map((poly) => ({ ...j, polygon: poly }))));
@@ -731,7 +736,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   if (asked.size && q.typologies.length && !q.as) for (const j of [...lotJobs].sort((a, b) => polygonArea(a.polygon) - polygonArea(b.polygon))) {
     if (!beside(j.polygon).some((x) => polygonArea(j.polygon) <= asked.get(x)! * BLOCK_SEARCH.over)) continue;
     const t: LotResult = yield* lotStepsIn({ ...lotInput([j]), startNumber: 1 }, q.frame);
-    const poor = t.remnants.some((r) => (!r.use && !r.could) || r.reason === OPEN_SPACE_CANDIDATE) || t.lots.some((l) => l.status === 'action' || (l.review && l.review !== LONG_REVIEW));
+    const poor = t.remnants.some((r) => (!r.use && !r.could) || r.reason === OPEN_SPACE_CANDIDATE) || t.lots.some((l) => l.status === 'action' || tookLand(l));
     if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + BLOCK_SEARCH.over, BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
   }
 
@@ -1370,6 +1375,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
   if (p.massing.overlayStoreys !== null) ctx.overlayStoreys = p.massing.overlayStoreys;
   if (p.massing.labelDensity !== null) ctx.labelDensity = p.massing.labelDensity;
   if (p.massing.labelUnits !== null) ctx.labelUnits = p.massing.labelUnits;
+  const { difference, intersection, offset } = doc.frame ? eachInFrame(inFrame(doc.frame), SHAPES) : SHAPES;
   // A block's front was cut to the street before the streets were drawn exactly, so it may fall a hair short of the
   // street line. It is grown past that hair, clear of the other blocks; the street block it stands in trims it.
   const rings = (doc.planned ?? []).map((b) => polygon([...b.ring]));

@@ -8,38 +8,38 @@
   "suburb": {
    "name": "Sample suburb",
    "blocks": 2,
-   "lots": 145,
+   "lots": 137,
    "ms": {
-    "total": 15551,
+    "total": 24964,
     "streets": 0,
-    "blocks": 117,
-    "lots": 15433
+    "blocks": 183,
+    "lots": 24780
    },
    "first": {
-    "lots": 139,
-    "pending": 4,
+    "lots": 141,
+    "pending": 3,
     "ms": {
-     "total": 5568,
-     "lots": 5551
+     "total": 5610,
+     "lots": 5563
     }
    }
   },
   "curv": {
    "name": "curvilinear-site",
-   "blocks": 2,
-   "lots": 147,
+   "blocks": 4,
+   "lots": 197,
    "ms": {
-    "total": 19002,
-    "streets": 1169,
-    "blocks": 16,
-    "lots": 17816
+    "total": 72551,
+    "streets": 4017,
+    "blocks": 33,
+    "lots": 68499
    },
    "first": {
-    "lots": 138,
+    "lots": 195,
     "pending": 5,
     "ms": {
-     "total": 6347,
-     "lots": 5261
+     "total": 15909,
+     "lots": 12031
     }
    }
   },
@@ -48,112 +48,112 @@
    "blocks": 3,
    "lots": 107,
    "ms": {
-    "total": 6248,
-    "streets": 294,
-    "blocks": 11,
-    "lots": 5942
+    "total": 8374,
+    "streets": 1102,
+    "blocks": 65,
+    "lots": 7205
    },
    "first": {
-    "lots": 89,
-    "pending": 4,
+    "lots": 88,
+    "pending": 3,
     "ms": {
-     "total": 2378,
-     "lots": 2093
+     "total": 5151,
+     "lots": 4305
     }
    }
   },
   "narrow": {
    "name": "curvilinear-narrow-site",
    "blocks": 2,
-   "lots": 114,
+   "lots": 116,
    "ms": {
-    "total": 209,
-    "streets": 18,
-    "blocks": 1,
-    "lots": 189
+    "total": 1309,
+    "streets": 185,
+    "blocks": 9,
+    "lots": 1114
    },
    "first": {
-    "lots": 114,
+    "lots": 116,
     "pending": 0,
     "ms": {
-     "total": 185,
-     "lots": 175
+     "total": 756,
+     "lots": 686
     }
    }
   },
   "h10": {
    "name": "10 ha site, hierarchy",
    "blocks": 4,
-   "lots": 137,
+   "lots": 190,
    "ms": {
-    "total": 3755,
-    "streets": 663,
-    "blocks": 4,
-    "lots": 3087
+    "total": 7472,
+    "streets": 1534,
+    "blocks": 26,
+    "lots": 5911
    },
    "first": {
-    "lots": 119,
-    "pending": 6,
+    "lots": 190,
+    "pending": 0,
     "ms": {
-     "total": 1926,
-     "lots": 1293
+     "total": 6583,
+     "lots": 5279
     }
    }
   },
   "g10": {
    "name": "10 ha site, grid",
    "blocks": 8,
-   "lots": 183,
+   "lots": 181,
    "ms": {
-    "total": 837,
-    "streets": 3,
-    "blocks": 6,
-    "lots": 828
+    "total": 3656,
+    "streets": 116,
+    "blocks": 37,
+    "lots": 3503
    },
    "first": {
-    "lots": 182,
-    "pending": 1,
+    "lots": 181,
+    "pending": 0,
     "ms": {
-     "total": 659,
-     "lots": 652
+     "total": 2809,
+     "lots": 2762
     }
    }
   },
   "c10": {
    "name": "10 ha site, cluster",
    "blocks": 2,
-   "lots": 82,
+   "lots": 77,
    "ms": {
-    "total": 5627,
-    "streets": 18,
-    "blocks": 5,
-    "lots": 5604
+    "total": 31790,
+    "streets": 482,
+    "blocks": 32,
+    "lots": 31275
    },
    "first": {
-    "lots": 69,
-    "pending": 8,
+    "lots": 73,
+    "pending": 5,
     "ms": {
-     "total": 952,
-     "lots": 933
+     "total": 3588,
+     "lots": 3356
     }
    }
   },
   "gS": {
    "name": "Sample suburb, grid",
-   "blocks": 11,
-   "lots": 192,
+   "blocks": 6,
+   "lots": 200,
    "ms": {
-    "total": 30257,
-    "streets": 3,
-    "blocks": 8,
-    "lots": 30245
+    "total": 35599,
+    "streets": 478,
+    "blocks": 69,
+    "lots": 35051
    },
    "first": {
-    "lots": 176,
+    "lots": 190,
     "pending": 5,
     "ms": {
-     "total": 2182,
-     "lots": 2172
+     "total": 7282,
+     "lots": 7067
     }
    }
   },
@@ -162,55 +162,55 @@
    "blocks": 2,
    "lots": 83,
    "ms": {
-    "total": 16765,
-    "streets": 13,
-    "blocks": 10,
-    "lots": 16742
+    "total": 41430,
+    "streets": 602,
+    "blocks": 42,
+    "lots": 40783
    },
    "first": {
-    "lots": 65,
-    "pending": 10,
+    "lots": 71,
+    "pending": 7,
     "ms": {
-     "total": 2425,
-     "lots": 2402
+     "total": 6712,
+     "lots": 6351
     }
    }
   },
   "rect": {
    "name": "rectangle, one access",
-   "blocks": 2,
-   "lots": 73,
+   "blocks": 4,
+   "lots": 135,
    "ms": {
-    "total": 14388,
-    "streets": 188,
-    "blocks": 5,
-    "lots": 14195
+    "total": 3418,
+    "streets": 676,
+    "blocks": 30,
+    "lots": 2710
    },
    "first": {
-    "lots": 64,
-    "pending": 7,
+    "lots": 135,
+    "pending": 0,
     "ms": {
-     "total": 956,
-     "lots": 772
+     "total": 2366,
+     "lots": 1945
     }
    }
   },
   "trap": {
    "name": "trapezoid, one access",
-   "blocks": 2,
-   "lots": 93,
+   "blocks": 3,
+   "lots": 141,
    "ms": {
-    "total": 4552,
-    "streets": 395,
-    "blocks": 6,
-    "lots": 4151
+    "total": 10711,
+    "streets": 450,
+    "blocks": 32,
+    "lots": 10228
    },
    "first": {
-    "lots": 90,
-    "pending": 6,
+    "lots": 136,
+    "pending": 1,
     "ms": {
-     "total": 2806,
-     "lots": 2399
+     "total": 6535,
+     "lots": 6277
     }
    }
   }

@@ -2198,7 +2198,7 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - The two parts must make up all the land for lots, with no new gap or overlap anywhere (26.14). The finished plan, with its streets, is then checked the same way against the plan as it was. If either check fails, the plan is laid out again and a message says that lots elsewhere can differ.
 - A second block can follow the first without touching it.
 - The housing mix is not balanced again. The card shows the kinds of home now and with the change, and Housing mix has a separate button to balance the rest.
-- Limit: a later change to the streets or the site lays out the affected land again as it always has. The block keeps its streets, blocks and mix then, but not necessarily each lot line.
+- The lots, lanes and walkways of the block go into the project with it (26.9), so the choice does not hang on a finished plan being kept.
 
 ### 26.7 The inside of a development block
 - One arrangement of rows answers one direction of a block, so the arms of an L, or of a block round a park, stayed empty. `src/principles/blockWings.ts` reads such a block as wings: parts that each have their own street, laid out by the plan's own townhouse layout at their own depth. The parts cover the block exactly and it stays one block on every plan.
@@ -2214,11 +2214,21 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - Rear lanes and driveways on main streets each take one of these on the Principles panel: required, preferred, or not decided. The default is what earlier projects had. None of this is a rule of any town.
 
 ### 26.9 A layout the person chose stays chosen
-- The project records each layout taken up: its land, the rules and the choices it was laid out under, and how many lots it had (`acceptedDesigns.ts`). The lots themselves are in the finished plan. After an edit elsewhere the layout is put back as it was chosen (`heldDesigns.ts`), lot numbers and all.
-- A project opened without its finished plan has the choice and not its lots, so the land is laid out again. The notes and Check say so. Keeping the lots in the project itself is part of G0-B (roadmap, C40).
-- If the finished plan with the chosen layouts has a fault that the same plan without them does not, they give way and are listed. Lots shaped by hand stay in either case. Before 2026-12-29 they were lost when no chosen layout held.
-- An edit that reaches its land, its rules or what was asked of it lays the land out again. The choice is then listed on Check with the reason. It is never dropped in silence, and one undo brings it back.
-- **Decided 2026-12-29, not built.** Keeping a design and judging it are two things. A changed requirement or preference should not discard the planner's layout: the layout stays, is judged again under the new rules, and the requirements it no longer meets are listed. Laying it out again is then a choice. Today a changed rule still lays the land out again (roadmap, C24).
+- **The project holds the layout, not only the choice of it** (`DesignRecord`, `src/app/acceptedDesigns.ts`). For each layout taken up: its land; every lot with its corners, lines, home type, requirements and marks; its lanes and walkways; what was left undecided; the types of home it used; and marks of the rules and of what was asked. Its streets, blocks and mix are in the project already. A plan put together from the record is the plan that was chosen, to the last digit, with nothing cut again.
+- It is saved, opened, undone, redone and kept in versions like any other part of the project. The finished plan in the browser is only a way to show it sooner: with it missing, out of date or cleared, the same lots come back.
+- A record is about 2 KB a lot. What the lots share is written once. A record that is damaged is not used in part: the choice is then listed as one Plot cannot rebuild.
+- **A changed rule does not replace the planner's layout** (`judgedAgain`, `src/app/heldDesigns.ts`). Every lot stays where it is and is measured under the rules in force. What it no longer meets is listed on Check, by rule and number of lots, with three choices: look at it, keep it as it is, or lay it out again.
+
+| What changed | What happens |
+|---|---|
+| Land, streets or a mix elsewhere | The layout stays |
+| A by-law, a setting, the depth limit or a type of home | The layout stays, is measured again, and what it misses is listed |
+| What was asked of that land itself, such as its own mix or use | The land is laid out again, as asked. The layout is listed, and can be put back |
+| A street or a block now crosses it | It cannot stand. It is listed with the reason, and comes back by itself if the street does |
+
+- **Older projects.** A layout chosen before 2026-12-30 has no record. Where the project's finished plan is still there, the record is taken from it on opening. Where it is not, the lots cannot be rebuilt: the land is laid out again, and Check says so and why. Plot never calls what it lays out then the chosen layout.
+- If the finished plan with the chosen layouts has a fault that the same plan without them does not, they give way and are listed. Lots shaped by hand stay in either case.
+- Limit: a layout is put back on land up to 2 m2 different from its own. What differs is named or counted on Check (26.14).
 
 ### 26.10 Moving a street in place of adding one
 - A trial, on request, from the list of other layouts. Where a block is too deep for its rows and the block across a street has depth to spare, the street between them is moved and both blocks are laid out again (`src/principles/streetShift.ts`). Streets that end on it follow.
@@ -2266,10 +2276,10 @@ A fixed outline is one decision and a settled place is another. A block for one 
 | A site with roads outside that homes may face | Every such home has its lane | One home has no lane, against the plan's own rule |
 | Large site, grid: lots at one depth | 74.9% | 73.9%, under the least allowed |
 
-The rule did help in one way: on a 32 ha site moved about without other change, it narrowed the spread from 479 to 512 lots to 499 to 510. Neither column is known to be the better plan. The home without a lane is a fault of the layout that either answer can bring out: the app showed it in Chrome before the functions were shared. Both belong to G0-B (roadmap, C23 and C28), with the plan that changes when the site is moved.
+The rule did help in one way: on a 32 ha site moved about without other change, it narrowed the spread from 479 to 512 lots to 499 to 510. Neither column is known to be the better plan. The home without a lane is a fault of the layout that either answer can bring out: the app showed it in Chrome before the functions were shared. Both were settled later in December: a home there now has a lane or is not laid out (26.16), and a site that is moved keeps its plan (26.15).
 
 ### 26.13 One request, and experiments that say what they tested
-- The app, the tests, a redesign and the reference plans build the request for streets and lots in one place (`roadsAsked` and `fabricAsked`, `src/app/subdivide.ts`). Before, the tests built their own and could differ from the app.
+- The app, the tests, a redesign and the reference plans build the request for streets and lots in one place (`roadsAsked` and `fabricAsked`, `src/app/subdivide.ts`). Before, the tests built their own and could differ from the app. Tests of one generator by itself still write a request by hand, because its input is what they test. No figure for a whole plan comes from one of those.
 - An experiment lists its runs before it makes any (`test/experiments.ts`). A run with no subject, an error, or never made is a failure of the experiment.
 - Its subject is found by a point on the site, never by its area or its place in a list: those are results of the code under test.
 - Its record holds the commit, a mark for any change since in any file, a mark of the code itself, the settings, a mark of what each run worked on, and the engine that ran it. Two records with the same mark of the code come from the same code, whatever their commits.
@@ -2334,3 +2344,113 @@ An outline wound either way, with a corner given twice, or pinched together at o
 - **Rear lanes.** The band a lane was cut with ran 6 m past its ends. Where a lane met another at a slant, a corner of that shaved a sliver off the block on the far side. A band now cuts only where its lane is (`laneCuts`).
 - **Open land beside lots.** A lot line and the edge of open land that Plot made could be drawn 13 mm apart and overlap. The line is the lot's, as it already was beside a block. Open land kept by a person or a hazard is not changed.
 - Every reference plan, in both row styles and with lanes, now passes with nothing found.
+
+### 26.15 The same land gives the same plan
+The same land can be drawn anywhere on the sheet, turned any way, mirrored, gone round from any corner, and with extra points along its straight sides. None of these is a planning decision. Until 2026-12-30 each could change the plan: an invented six-sided site of 9.2 ha had 171 lots on 7 streets as drawn and 111 on 3 after a quarter turn.
+
+**Where the plans first parted.** The stages were followed in the order they run, and each cause was looked for at the first decision that differed.
+
+| Stage | What differed | Why |
+|---|---|---|
+| Streets, first corner tried | The search steps along the outline from its first point, and round the compass from east | Both belong to the drawing, not the land |
+| Streets, from the edges in or off a main street | The two scored closer together than the estimate can tell apart. On the six-sided site the one used after a quarter turn left 1.5 ha with no street near; the other left almost none | The score alone decided a near tie, and so the drawing did |
+| Streets, bad meetings | A street drawn in two pieces counted a fault at the seam that one piece did not | The seam was read as a second street |
+| Lots, taking parks, lanes and open land out of the blocks | A curve cut on the sheet's grid of a millionth of a metre leaves hairs. How many, and where a cut outline starts, changed with each turn, and the lots followed | The cut was made on the drawing's grid, after the streets had been laid in the site's own |
+| Buildings, fire route | Pieces of one drive a hair apart were read as separate drives, so a second way out was missed and a dead end of 96 m reported | A joint in the drawing was read as a gap on the ground |
+| Lots, order of blocks and rows | Each block is filled against the mix left by the ones before it, in the order the polygon library gives them | That order follows the sheet |
+
+**What was done.**
+
+- **A site has a frame of its own** (`src/geometry/siteFrame.ts`): along the longer side of the tightest rectangle round it, from a fixed end and side of the land. Streets, blocks and lots are each worked out in that frame and put back (`src/generators/roads/inFrame.ts`, `src/generators/lots/inFrame.ts`). It is taken from the corners alone, so a point part way along a side, or another first corner, changes nothing. Everything in the request goes in together. All work on shapes between those stages is done in the frame as well, at one place (`eachInFrame`). The generators are otherwise as they were.
+- **Which end it starts from was chosen once, on all the sites together.** Any end is as right as another, so long as it is always the same one for the same land. The four were measured on 13 reference plans and six of the sites below. Starting at the end and side with less of the land gave the most lots on both, and on the six sites the least undecided and the least idle land. No end is best on every site.
+
+| 13 reference plans | As each was drawn, before | More land first, near side | More land first, far side | **Less land first, far side** | Less land first, near side |
+|---|---|---|---|---|---|
+| Lots | 1,857 | 1,834 | 1,873 | **1,882** | 1,852 |
+| Undecided land (m²) | 2,182 | 2,873 | 5,499 | **2,198** | 2,675 |
+| Plans' lots short of a rule | 0 | 1 | 0 | **1** | 5 |
+
+**The limits held on the reference sites belonged to one drawing of each.** `test/app/plan-metrics.test.ts` holds 440 limits on 22 plans, each read off the plan as its site happened to be drawn. The same sites were laid out turned and mirrored on the sheet, with the code from before, and against the limits:
+
+| 440 limits on 22 plans | Not met | Plans with one or more |
+|---|---|---|
+| Before, as drawn | 0 | 0 |
+| Before, turned a quarter, a half and three quarters | 90, 63, 76 | 21, 16, 22 |
+| Before, mirrored | 63 | 17 |
+| **Now, however drawn** | **51** | **12** |
+
+- Four of the 51 are faults that were listed and no longer occur, so 47 are short. The old limits are all kept, each one not met is marked so in the test, and what is reached now is held so that it cannot slip further (roadmap, C42).
+- **Planning from all four ends and keeping the best was not built.** Measured shortly before the work on shapes was moved into the frame, the end used now left 46, the others 53, 56 and 56, and the best of the four for each plan, chosen with hindsight, 31. It takes about four times as long. Cutting again, from its other ends, only the block that has land left over was tried as well: on one reference site 5,109 m² became 4,704, and on two others it took twice as long for 262 m² or less.
+- **A row reads its mix half way along and half a lot in**, where its lots are counted. It was read on the street line at the row's far end, which is the drawing's end, so a row beside existing houses could take smaller lots than were asked for there. `test/generators/row-band.test.ts` fails on the code from before.
+
+- **The project keeps its frame** (`Doc.frame`) once streets are on it, so shaping the outline afterwards does not turn the rest of the plan about.
+- **A near tie goes to the layout that reaches more of the land.** Where the layout off a main street leaves a good deal more land out of reach, and the two score within `HIERARCHY.steady` of the street length (5%), the one from the edges is used. The width of that band was there before, and was not changed.
+- **What does belong to the ground stays.** Compass bearings, levels, roads outside, ways in, kept streets and fixed blocks are carried into the frame as they are. A site turned under a north arrow that stands still is another problem, and may have another plan.
+
+**How it is measured.** `npm run forms` lays out eleven invented sites in ten equal forms each: as drawn, moved, at map coordinates, turned by quarters, turned by 7.3 degrees, mirrored, from another corner, and with extra points. It puts each plan back over the first and compares streets, lots, undecided and idle land, rules missed, homes that fit, the mix, access and every other figure of the statistics. `test/app/same-land.test.ts` holds a part of it in the tests.
+
+| Invented site | ha | Streets | Lots | Undecided (m²) | Idle (m²) | Lots short of a rule | Equal forms with these streets and lots | One corner 1 cm out: streets, lots, undecided | 10 cm out |
+|---|---|---|---|---|---|---|---|---|---|
+| Six sides | 9.2 | 6 | 182 | 0 | 107 | 0 | 10 of 10 | 6, 172, 0 | 6, 165, 0 |
+| The same, grid | 9.2 | 7 | 156 | 0 | 97 | 0 | 10 of 10 | 7, 158, 0 | 7, 151, 0 |
+| The same, cluster | 9.2 | 4 | 74 | 37 | 346 | 0 | 10 of 10 | 4, 77, 133 | 4, 75, 0 |
+| The same, parks, a pond and rear lanes | 9.2 | 7 | 111 | 0 | 1,099 | 0 | 10 of 10 | 7, 118, 0 | 7, 115, 0 |
+| The same, a park and three building blocks | 9.2 | 6 | 106 | 0 | 201 | 0 | 10 of 10 | 3, 73, 3,222 | 3, 68, 1,638 |
+| L-shape | 11.5 | 6 | 155 | 593 | 2,488 | 2 | 10 of 10 | 6, 150, 1,401 | 6, 149, 1,035 |
+| Four sides | 7.8 | 4 | 142 | 0 | 2,363 | 0 | 10 of 10 | 4, 142, 0 | 4, 142, 1,181 |
+| Rectangle, one street given | 7.7 | 5 | 135 | 0 | 4,042 | 0 | 10 of 10 | 5, 129, 0 | 5, 130, 0 |
+| Slanted side | 7.8 | 6 | 139 | 0 | 1,190 | 1 | 10 of 10 | 6, 136, 229 | 6, 139, 0 |
+| Fixed streets, park and school | 6.6 | 2 | 56 | 13,119 | 11,303 | 0 | 10 of 10 | 2, 51, 22,195 | 2, 46, 21,774 |
+| Six sides, large | 33.1 | 13 | 589 | 0 | 279 | 1 | 10 of 10 | 13, 592, 0 | 13, 576, 0 |
+
+In all 110 equal forms every street and every lot is the same, and so are the mix, homes, rules missed and undecided land. Areas agree within 0.2 m². What still differs is small, and is read off the finished plan by checks that step along a line from one end:
+
+- The average walk from attached homes to a park, on three sites at map coordinates: 0.14 m at most.
+- One lot of the site with rear lanes is said to have no house plan that fits when the site is mirrored, and not otherwise.
+- One more note about block depth on the site with fixed streets, mirrored.
+
+The last two columns are the limit that remains. **With one corner a centimetre out, the site with building blocks went from 6 streets and 106 lots to 3 streets and 73.** Which of two very different street layouts is used turned on that centimetre.
+
+**What is not the same.** Two more forms move one corner by a centimetre and by ten. They are other sites, if only just, and their plans can differ by more than the land does (roadmap, C42). A place where a block becomes deep enough for two rows has to be somewhere.
+
+**Times.** Seconds, one site at a time on one processor with nothing else running (`npm run timing`). In the app the lots are shared out among workers.
+
+| Site | Lots, before and now | First layout, before | Now | Finished, before | Now |
+|---|---|---|---|---|---|
+| Sample suburb | 137, 137 | 5.0 | 5.6 | 24.3 | 25.0 |
+| curvilinear-site | 195, 197 | 12.9 | 15.9 | 41.8 | 72.6 |
+| curvilinear-narrow-site | 115, 116 | 0.8 | 0.8 | 1.2 | 1.3 |
+| curvilinear-l-site | 105, 107 | 4.5 | 5.2 | 8.3 | 8.4 |
+| Sample suburb, cluster | 87, 83 | 5.6 | 6.7 | 46.2 | 41.4 |
+| 10 ha site, cluster | 79, 77 | 3.7 | 3.6 | 31.9 | 31.8 |
+| 10 ha site, hierarchy | 190, 190 | 6.6 | 6.6 | 7.3 | 7.5 |
+| 10 ha site, grid | 181, 181 | 2.9 | 2.8 | 3.4 | 3.7 |
+| Sample suburb, grid | 201, 200 | 7.7 | 7.3 | 28.0 | 35.6 |
+| rectangle, one access | 135, 135 | 2.5 | 2.4 | 3.1 | 3.4 |
+| trapezoid, one access | 114, 141 | 4.5 | 6.5 | 9.3 | 10.7 |
+| All 11 | 1,539, 1,564 | 57 | 63 | 205 | 241 |
+
+Working in the frame costs next to nothing by itself. The time goes with the plan: some layouts are slower to divide into lots. One test site took 30 s as it was drawn before, 44 to 64 s with the same code once it was turned, and takes 59 s now.
+
+**Rounding.** Most of the width the land check gave for rounding at map coordinates was its own reading. An area summed from coordinates in the millions is out by up to half a thousandth of a square metre, so a hair two millionths of a metre wide read as two thousandths. Areas in the check are now read from the corner of each piece.
+
+### 26.16 One reading of a plan
+Until 2026-12-30 three parts of Plot judged land by themselves. The land account called a lot 75 m deep land in use, a redesign called half of it idle, and the note on the lot appeared only if it had been joined to another. `src/app/planEvaluation.ts` is now the one reading, made from the finished plan as it is stored, whatever made it: a first layout, an alternative, a redesign, a chosen layout, lots cut by hand, or a file. The statistics, versions, suggestions, redesigns, lot card, sheet notes and lot table take their figures from it.
+
+| Kept apart | What it is | What it asks for |
+|---|---|---|
+| Short of a rule | A lot that misses a rule in force | A change, or relief |
+| No building fits | A lot no house plan fits, or a development block with no arrangement of buildings drawn | A change |
+| A choice | A lot deeper than wanted that the person cut, accepted, took up in a layout, or asked for by setting no depth limit | Nothing |
+| Idle land | The part of a lot past the depth wanted, that nobody chose. The lot itself is sound | A look: could a street, a lane or another use reach it |
+| Undecided land | Land with no lots and no use, land held for later, and open land in a development block with nothing planned on it | A decision |
+
+- **There is no total score.** The five are shown side by side.
+- **How deep a lot runs is read from its outline**, from its front line to its farthest corner (`src/generators/lots/depth.ts`). The depth in the lot table is read near the front, so a lot that turns behind its neighbours read as shallow as they are.
+- A deep lot is not called invalid. Its card gives the land past the depth wanted, and whether that land has the area of another lot of its type.
+- **Land cannot be hidden.** The same piece counts as land with no use whether it is left over, put in the back of a lot, held for later, or in a development block with no building drawn. Moving it from one to another gains nothing. A layout the person chose is the one exception, and its deep land stays on show as a choice. When two layouts of a block are compared, deep land counts on both sides, chosen or not.
+- **Undecided land farther from a street than the depth of a lot** is given by itself: no lot can settle it, only a street or a use.
+- **The whole block decides a redesign** (26.5). Until 2026-12-30 one was refused unless it used up a quarter of the piece that was clicked, whatever it did for the rest of the block. Now it is the land with no use over the whole block that must fall.
+- **Four facts about access are kept apart:** public rear lanes; lanes and drives inside a development block, which are private; homes with a garage on each; and public walkways. A walkway does not stand for a lane, or a private lane for a public one. Where the principles ask for garages on lanes, homes on either kind count, and the number on private lanes is given.
+- **No home faces a road outside without a lane behind it** (`laneOnly`, `src/app/subdivide.ts`). The lots are looked at once they are cut. Each block with such a home is settled by itself: those homes are given back as undecided land, or the block is cut again with the road closed to them, whichever leaves less undecided. The reason is given on the land. Every other block stays as first cut. Lanes are not yet lengthened or moved to reach such a home.
+- Limits: the depth wanted is one figure for the plan, not one for each type of home. The streets are still chosen before any lot is cut, from land out of reach and length of street, so the lots cannot yet hand land back to them. That belongs to E3.

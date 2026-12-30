@@ -18,7 +18,7 @@ describe('parks in the first layout', () => {
   const start = layoutStreets([...SAMPLE_SUBDIVISION_SITE], 'propose', 'curvilinear', 'grid', SAMPLE_SUBDIVISION_ACCESS).doc;
   const ask: Doc = { ...start, brief: [{ id: 'p', use: 'park', count: 1, area: 6000 }], openSpace: [], streets: [] }, ids = defaultPresetIds(ask);
   const r = curvedStreets(ask, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids));
-  const doc: Doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned };
+  const doc: Doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned, ...(r.frame ? { frame: r.frame } : {}) };
   const roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea });
   const first = computeFabric(fabricRequest(doc, roads, { leftovers: 'defer' })), full = computeFabric(fabricRequest(doc, roads));
   it('are planted at once when no land is left to search', () => {

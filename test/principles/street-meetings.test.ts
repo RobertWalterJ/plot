@@ -72,7 +72,7 @@ describe('kept blocks and the streets round them (SPEC 6.8)', () => {
 
   it('suggests another shape where a fixed one makes streets meet badly, and leaves the block as it is', () => {
     // The shapes used here before stopped needing a suggestion as the streets round a fixed block got better: they are held below.
-    const ring = [at(0.7, 0.47), at(0.91, 0.5), at(0.88, 0.7), at(0.68, 0.67)], lay = (r: Pt[]) => curvedStreets({ ...base, planned: [{ id: 'p', item: 'b', use: 'park' as const, ring: r, keep: true }], brief: [{ id: 'b', use: 'park' as const, count: 1, area: 3000 }] } as ProposeDoc, findPattern('curvilinear')!, rules, roadClasses(ids));
+    const ring = [at(0.56, 0.53), at(0.77, 0.56), at(0.73, 0.73), at(0.55, 0.69)], lay = (r: Pt[]) => curvedStreets({ ...base, planned: [{ id: 'p', item: 'b', use: 'park' as const, ring: r, keep: true }], brief: [{ id: 'b', use: 'park' as const, count: 1, area: 3000 }] } as ProposeDoc, findPattern('curvilinear')!, rules, roadClasses(ids));
     const r = lay(ring), p = r.planned.find((b) => b.id === 'p')!;
     expect(p.ring).toEqual(ring);
     expect(p.offer!.why).toMatch(/1 place; with this shape, none/);
@@ -87,6 +87,8 @@ describe('kept blocks and the streets round them (SPEC 6.8)', () => {
     'the first': [at(0.766, 0.513), at(0.779, 0.741), at(0.53, 0.73), at(0.517, 0.563)],
     // Streets once met badly round this one, and one ran 260 m2 onto it.
     'the second': [at(0.12, 0.30), at(0.40, 0.18), at(0.46, 0.44), at(0.16, 0.56)],
+    // Used for the suggestion itself until streets were laid out from the site's own end (2026-12-30, SPEC 26.15).
+    'the third': [at(0.7, 0.47), at(0.91, 0.5), at(0.88, 0.7), at(0.68, 0.67)],
   })) it(`needs no suggestion where the streets can be made to meet well round the block as it is: ${name}`, () => {
     const r = curvedStreets({ ...base, planned: [{ id: 'p', item: 'b', use: 'park' as const, ring, keep: true }], brief: [{ id: 'b', use: 'park' as const, count: 1, area: 3000 }] } as ProposeDoc, findPattern('curvilinear')!, rules, roadClasses(ids)), p = r.planned.find((b) => b.id === 'p')!;
     expect(p.ring).toEqual(ring);

@@ -18,13 +18,13 @@ import { heldFault } from '../fabricChecks.ts';
 import type { BlockMix } from '../../src/principles/blockParts.ts';
 import { findPattern } from '../../src/principles/presets.ts';
 import { rect } from '../../src/geometry/index.ts';
-import { fabricRequest, layoutStreets } from '../fabricChecks.ts';
+import { fabricRequest, layoutStreets, reviewFault } from '../fabricChecks.ts';
 
 const brief: BriefItem[] = [{ id: 't', use: 'condo_townhouse', count: 1, area: 11000 }];
 const base = () => {
   const start = layoutStreets([...SAMPLE_SUBURB_SITE], 'propose', 'curvilinear', 'grid', SAMPLE_SUBURB_ACCESS).doc;
   const ask: Doc = { ...start, brief, openSpace: [], streets: [] }, ids = defaultPresetIds(ask), r = curvedStreets(ask, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids));
-  const doc: Doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned }, roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea });
+  const doc: Doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned, ...(r.frame ? { frame: r.frame } : {}) }, roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea });
   return { doc, roads };
 };
 
@@ -76,7 +76,10 @@ describe('the lot mix of a lot block', () => {
     const red = fab.remnants.filter((r) => (r.kind ?? 'remnant') === 'remnant' && !r.use);
     expect(red.length).toBeLessThanOrEqual(1);
     expect(totalArea(red.map((r) => r.polygon))).toBeLessThan(200);
-    expect(fab.validity.filter((v) => v.kind !== 'unresolved' && !heldFault(fab.lots, v)).map((v) => v.kind).filter((k) => !plain.validity.some((v) => v.kind === k))).toEqual([]);
+    // One lot elsewhere takes in leftover land and is marked for the person to look at, since sites are read from their own end (2026-12-30, SPEC 26.15).
+    const added = fab.validity.filter((v) => v.kind !== 'unresolved' && !heldFault(fab.lots, v) && !plain.validity.some((p) => p.kind === v.kind));
+    expect(added.filter((v) => !reviewFault(v))).toEqual([]);
+    expect(new Set(added.map((v) => v.ref)).size).toBeLessThanOrEqual(1);
     expect(mine.filter((l) => l.status === 'action')).toEqual([]);
     const others = (f: typeof fab) => f.lots.filter((l) => l.blockId !== id).length;
     expect(Math.abs(others(fab) - others(plain))).toBeLessThan(others(plain) * 0.05);

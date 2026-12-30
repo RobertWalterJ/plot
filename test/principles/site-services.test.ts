@@ -33,6 +33,14 @@ describe('fire route', () => {
     expect(status(checkFire({ ...q, room: lane(4.5) }, base).checks, 'fire')).toBe('below');
   });
 
+  it('finds a second way out over pavement in pieces a hair apart, as over one piece', () => {
+    // A drive through the block from one street to the other, 110 m long. In two pieces it had a dead end until 2026-12-30.
+    const q = { doors: [{ at: pt(24, 65) }], bodies: [rect(24, 55, 40, 75)], streets: [street], rows: false }, gates = [{ at: pt(17, 10), in: up }, { at: pt(17, 120), in: pt(0, -1) }];
+    const end = (pavement: ReturnType<typeof rect>[]) => checkFire({ ...q, room: { pavement, gates, turns: [], axis: east } }, base).checks.find((c) => c.item === 'fireEnd')!;
+    const one = end([rect(14, 10, 20, 120)]);
+    expect(one.text).toBe('None: the route has a second way out.');
+    expect(end([rect(14, 10, 20, 60), rect(14, 60.000002, 20, 120)])).toEqual(one);
+  });
   it('needs a turnaround at the end of a long dead end', () => {
     const q = { doors: [{ at: pt(24, 125) }], bodies: [rect(24, 115, 40, 135)], streets: [street], rows: false }, room = { pavement: [rect(14, 10, 20, 130)], gates: [{ at: pt(17, 10), in: up }], turns: [], axis: east };
     expect(status(checkFire({ ...q, room }, base).checks, 'fireEnd')).toBe('below');

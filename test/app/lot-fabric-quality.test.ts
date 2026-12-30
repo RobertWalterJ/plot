@@ -5,6 +5,7 @@
  * the street, no deep slivers, no lot spanning two streets, little unassigned
  * land, and every square metre accounted for.
  */
+import { tookLand } from '../../src/generators/lots/validity.ts';
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';
 import { closestOnSegment, difference, intersection, offset, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../../src/geometry/index.ts';
@@ -120,10 +121,10 @@ describe('lot fabric on the sample suburb (curvilinear pattern)', () => {
 
   it('meets every standard as of right, with almost no lot deeper than five times its width', () => {
     // A lot that took leftover land is for a person to review, and may pass Plot's own shape limits only (SPEC 7.3).
-    const review = suburb.fab.lots.filter((l) => l.review);
+    const review = suburb.fab.lots.filter(tookLand);
     expect(review.length).toBeLessThanOrEqual(2);
     expect(review.every((l) => l.violations.every((v) => v.ruleId.startsWith('lot.shape.')))).toBe(true);
-    expect(suburb.fab.lots.filter((l) => !l.review).every(passOrHeld)).toBe(true);
+    expect(suburb.fab.lots.filter((l) => !tookLand(l)).every(passOrHeld)).toBe(true);
     const narrow = suburb.fab.lots.filter((l) => l.depth / l.frontage > DEFAULTS.maxDepthRatio);
     expect(narrow.length).toBeLessThanOrEqual(3);
     // 1.1 times before Phase 7e: a lot that takes in the leftover land behind it may run deeper (SPEC 7.3, Leftovers).

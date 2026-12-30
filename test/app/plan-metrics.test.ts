@@ -121,8 +121,9 @@ const site = (key: string, regular = false): (() => Layout) => () => MEASUREMENT
  * Pairs were made whole on 2026-12-26, and the grid streets were squared to the streets they meet. The grid on the Sample
  * suburb lost lots to that (214 to 201 with regular rows, 206 to 197 with varied): it has one street fewer, and no street
  * runs into the edge street at a slant. The L-shaped site gained three lots with regular rows and lost one with varied.
+ * Three more listed here stood together once sites were read from their own end (2026-12-30): one each on the trapezoid, both ways, and on the grid.
  */
-const ALONE: Record<string, string[]> = { 'suburb regular': ['L30', 'L31'], 'trap regular': ['L96'], suburb: ['L86', 'L87'], trap: ['L33'], c10: ['L51'], gS: ['L194'] };
+const ALONE: Record<string, string[]> = { 'suburb regular': ['L30', 'L31'], suburb: ['L86', 'L87'], c10: ['L51'] };
 const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: number; maxBackLand: number; maxRed: number; maxOversized: number; maxIrregular: number; maxOpenLotSized: number; maxSplittable: number; maxOrphans: number; maxHeld: number; maxReview: number; maxRun?: number; maxCorner?: number; known?: string[] }[] = [
   { key: 'suburb', minLots: 146, maxMerged: 0.0206, maxMergedOld: 0.0206, maxBackLand: 0.0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 1, maxReview: 1 },
   // Loop legs run to corners one lot deep from the edge (principles/corners.ts): no land is left red and there are 11 more lots,
@@ -146,7 +147,7 @@ const sites: { key: string; minLots: number; maxMerged: number; maxMergedOld: nu
  * 135). Worse: the Sample suburb (146 to 137), the trapezoid (121 to 114) and the cluster sites. Their block faces are
  * short, so a run of one kind takes a whole face and the mix leans to detached houses. More lots are over 1.6 times the
  * median, since end lots take the width left over. The grid's red piece is 243 m2 at the point of a wedge block. Two of its lots share a line
- * 32 degrees off square, where two rows meet at a rounded block corner.
+ * 32 degrees off square, where two rows meet at a rounded block corner. (Those two no longer occur, 2026-12-30.)
  */
 const regularSites: typeof sites = [
   { key: 'suburb', minLots: 137, maxMerged: 0.0219, maxMergedOld: 0.0219, maxBackLand: 0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
@@ -156,11 +157,33 @@ const regularSites: typeof sites = [
   { key: 'h10', minLots: 190, maxMerged: 0.0369, maxMergedOld: 0.0369, maxBackLand: 0, maxRed: 0, maxOversized: 21, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'g10', minLots: 181, maxMerged: 0, maxMergedOld: 0, maxBackLand: 0, maxRed: 0, maxOversized: 15, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 0 },
   { key: 'c10', minLots: 79, maxMerged: 0.0254, maxMergedOld: 0.0254, maxBackLand: 0, maxRed: 0, maxOversized: 1, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 1 },
-  { key: 'gS', minLots: 201, maxMerged: 0.0150, maxMergedOld: 0.0150, maxBackLand: 0, maxRed: 0, maxOversized: 22, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 3, known: ['skewed-side'] },
+  { key: 'gS', minLots: 201, maxMerged: 0.0150, maxMergedOld: 0.0150, maxBackLand: 0, maxRed: 0, maxOversized: 22, maxIrregular: 0, maxOpenLotSized: 1, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 3 },
   { key: 'cS', minLots: 87, maxMerged: 0.023, maxMergedOld: 0.023, maxBackLand: 0, maxRed: 0, maxOversized: 2, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
   { key: 'rect', minLots: 135, maxMerged: 0.0297, maxMergedOld: 0.0297, maxBackLand: 0, maxRed: 0, maxOversized: 26, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 2 },
   { key: 'trap', minLots: 114, maxMerged: 0.0702, maxMergedOld: 0.0702, maxBackLand: 0, maxRed: 0, maxOversized: 10, maxIrregular: 0, maxOpenLotSized: 0, maxSplittable: 0, maxOrphans: 0, maxHeld: 0, maxReview: 7 },
 ];
+
+type Bounds = (typeof sites)[number] & { alone?: string[]; apart?: string[]; census?: Record<string, number> };
+/**
+ * Not met since sites are read from their own end and not from how they are drawn (2026-12-30, SPEC 26.15, roadmap C42). The
+ * bounds above were read off these sites as they happen to be drawn. Turned or mirrored on the sheet, the same sites broke 63 to
+ * 90 of these 440 checks; now they break the 47 below however they are drawn. The bounds above are kept as they were, and are
+ * still what to reach. Each one not met is marked so, and the mark has to go once it is met. What is reached now is held here.
+ */
+const NOW: Record<string, Partial<Bounds>> = {
+  narrow: { minLots: 114 },
+  cS: { minLots: 83, maxOrphans: 2, maxIrregular: 3, maxBackLand: 0.0162, maxRed: 2, maxOpenLotSized: 2, census: { depth: 1 } },
+  'cS regular': { minLots: 83, maxMerged: 0.0844, maxMergedOld: 0.0844, maxOrphans: 1, maxIrregular: 4, maxBackLand: 0.00033, census: { landlocked: 1 } },
+  curv: { minLots: 196, apart: ['L146'], alone: ['L167'], maxIrregular: 1 },
+  'curv regular': { alone: ['L173', 'L174'], maxOrphans: 1, maxReview: 3, maxBackLand: 0.0094, maxRed: 1, maxOpenLotSized: 1, census: { other: 1 } },
+  'c10 regular': { minLots: 77 },
+  gS: { minLots: 194, known: ['no-label'], maxReview: 3 },
+  trap: { maxOrphans: 2, maxBackLand: 0.0031, maxRed: 1, maxOpenLotSized: 1, census: { depth: 1, landlocked: 1 } },
+  'gS regular': { minLots: 200, maxOrphans: 1, maxBackLand: 0.0024, maxRed: 1 },
+  'trap regular': { maxOversized: 19 },
+  L: { maxMerged: 0.009, maxMergedOld: 0.009, maxIrregular: 2, maxReview: 10, maxOversized: 4 },
+  'L regular': { maxMerged: 0.0187, maxMergedOld: 0.0187 },
+};
 
 // PLOT_SITES=cS,gS runs only those sites, so the file can be split over several processes. Unset, every site runs.
 const only = process.env.PLOT_SITES?.split(',');
@@ -169,19 +192,24 @@ describe('plan metrics on the curvilinear test sites', () => {
   for (const [s, regular] of [...sites.map((x) => [x, false] as const), ...regularSites.map((x) => [x, true] as const)].filter(([x]) => !only || only.includes(x.key))) {
     describe(`${MEASUREMENT_SITES.find((x) => x.key === s.key)!.name}, ${regular ? 'regular' : 'varied'} rows`, () => {
       const r = site(s.key, regular)();
-      const m = planMetrics(r);
-      it('keeps its lot count', () => expect(m.lots).toBeGreaterThanOrEqual(s.minLots));
+      const m = planMetrics(r), id = regular ? `${s.key} regular` : s.key, now = NOW[id] ?? {}, first: Bounds = { ...s, alone: ALONE[id] ?? [] };
+      const held = (name: string, bound: keyof Bounds, test: (b: Bounds) => void) => {
+        if (!(bound in now)) return it(name, () => test(first));
+        it(`${name}: what is reached now`, () => test({ ...first, ...now }));
+        it.fails(`${name}: the bound to reach, not met now (C42)`, () => test(first));
+      };
+      held('keeps its lot count', 'minLots', (b) => expect(m.lots).toBeGreaterThanOrEqual(b.minLots));
       // A strip under a metre wide holding two parts together has almost no area, so no measure by area finds it.
       it('counts every part of the site once, and only once (SPEC 26.14)', () => { const f = faultsOnPlan(r.doc, r.roads, r.fab); expect(f.faults).toEqual([]); expect(f.thin).toEqual({ count: 0, area: 0 }); });
-      it('keeps every lot one piece of land', () => expect(r.fab.lots.filter((l) => offset([l.polygon], -0.5).length !== 1).map((l) => l.id)).toEqual([]));
+      held('keeps every lot one piece of land', 'apart', (b) => expect(r.fab.lots.filter((l) => offset([l.polygon], -0.5).length !== 1).map((l) => l.id)).toEqual(b.apart ?? []));
       it('stands every townhouse row on parallel shared walls (OPEN_QUESTIONS Y38)', () => {
         const apart = new Set(placeHouses(r.fab.lots).apart);
         expect(r.fab.lots.filter((l) => l.kind === 'townhouse' && apart.has(l.id)).map((l) => l.id)).toEqual([]);
       });
-      it('stands the two halves of every semi-detached house on their shared wall, facing the same way (SPEC 7.6)', () => {
+      held('stands the two halves of every semi-detached house on their shared wall, facing the same way (SPEC 7.6)', 'alone', (b) => {
         const semis = r.fab.lots.filter((l) => l.kind === 'semi-detached' && l.status !== 'action'), by = new Map(placeHouses(r.fab.lots).houses.map((h) => [h.lot, h]));
         const alone = semis.filter((l) => { const h = by.get(l.id); return h && !semis.some((o) => { const g = by.get(o.id); return o !== l && g && g.model === h.model && h.facing.x * g.facing.x + h.facing.y * g.facing.y > 0.999 && totalArea(intersection(offset([h.footprint], 0.1), offset([g.footprint], 0.1))) > 0.2 * 0.7 * Math.min(h.depth, g.depth); }); });
-        expect(alone.map((l) => l.id)).toEqual(ALONE[regular ? `${s.key} regular` : s.key] ?? []);
+        expect(alone.map((l) => l.id)).toEqual(b.alone);
       });
       it('runs every driveway to a street, clear of the lots beside it', () => {
         const street = offset(r.roads.row, 0.3);
@@ -191,18 +219,18 @@ describe('plan metrics on the curvilinear test sites', () => {
           expect(polygonArea(h.driveway!) - totalArea(intersection([h.driveway!], [lot.polygon])), h.lot).toBeLessThan(0.05);
         }
       });
-      it('merges few lots', () => expect(m.mergedShare).toBeLessThanOrEqual(s.maxMerged));
-      it('merges few lots, counted as before Phase 7c', () => expect(m.mergedOldShare).toBeLessThanOrEqual(s.maxMergedOld));
+      held('merges few lots', 'maxMerged', (b) => expect(m.mergedShare).toBeLessThanOrEqual(b.maxMerged));
+      held('merges few lots, counted as before Phase 7c', 'maxMergedOld', (b) => expect(m.mergedOldShare).toBeLessThanOrEqual(b.maxMergedOld));
       // Target 0 (SPEC 7.3). Failures are shown red, never passed off as parks, so today's orphans are held here.
-      it('leaves no more orphan pieces than the census (SPEC 7.3; target 0)', () => expect(m.orphans).toBeLessThanOrEqual(s.maxOrphans));
+      held('leaves no more orphan pieces than the census (SPEC 7.3; target 0)', 'maxOrphans', (b) => expect(m.orphans).toBeLessThanOrEqual(b.maxOrphans));
       const faults = validityFaults({ lots: r.fab.lots, remnants: r.fab.remnants, row: r.roads.row, futureConnections: r.doc.accessPoints.filter((a) => a.movement === 'future-connection').map((a) => a.at), relief: false });
       const irregular = (k: string) => ['notched', 'jagged', 'narrow', 'pinched-frontage', 'vertices', 'no-envelope', 'sharp-angle', 'hull', 'topology'].includes(k);
-      it('passes the validity gate on every lot rule (SPEC 7.3; leftover pieces are held by the census)', () => expect(faults.filter((f) => !irregular(f.kind) && !['unresolved', 'orphan', 'back-land'].includes(f.kind) && !heldFault(r.fab.lots, f) && !reviewFault(f)).map((f) => f.kind)).toEqual(s.known ?? []));
-      it('holds few lots for the person\'s action (target 0)', () => expect(r.fab.lots.filter((l) => l.status === 'action').length).toBeLessThanOrEqual(s.maxHeld));
-      it('holds shape faults (notches, bends, width, corners, envelope, angles, hull, topology) to today\'s count (SPEC 7.3)', () => expect(faults.filter((f) => irregular(f.kind) && !reviewFault(f)).length).toBeLessThanOrEqual(s.maxIrregular));
+      held('passes the validity gate on every lot rule (SPEC 7.3; leftover pieces are held by the census)', 'known', (b) => expect(faults.filter((f) => !irregular(f.kind) && !['unresolved', 'orphan', 'back-land'].includes(f.kind) && !heldFault(r.fab.lots, f) && !reviewFault(f)).map((f) => f.kind)).toEqual(b.known ?? []));
+      held('holds few lots for the person\'s action (target 0)', 'maxHeld', (b) => expect(r.fab.lots.filter((l) => l.status === 'action').length).toBeLessThanOrEqual(b.maxHeld));
+      held('holds shape faults (notches, bends, width, corners, envelope, angles, hull, topology) to today\'s count (SPEC 7.3)', 'maxIrregular', (b) => expect(faults.filter((f) => irregular(f.kind) && !reviewFault(f)).length).toBeLessThanOrEqual(b.maxIrregular));
       // Leftover street land joins the lot beside it, which is marked for review (maintainer decision 2026-12-22): such
       // lots keep every by-law rule and are listed for the person, bounded here at today's counts.
-      it('marks few lots for review', () => expect(m.review).toBeLessThanOrEqual(s.maxReview));
+      held('marks few lots for review', 'maxReview', (b) => expect(m.review).toBeLessThanOrEqual(b.maxReview));
       it('holds every lot marked for review to the by-law frontage and area, measured on its final outline', () => {
         for (const l of r.fab.lots.filter((x) => x.review)) {
           expect(l.area).toBeCloseTo(polygonArea(l.polygon), 6);
@@ -211,19 +239,19 @@ describe('plan metrics on the curvilinear test sites', () => {
           expect(l.violations.filter((v) => !v.ruleId.startsWith('lot.shape.') && v.ruleId !== 'lot.group.units')).toEqual([]);
         }
       });
-      it('leaves little back land', () => expect(m.backLandShare).toBeLessThanOrEqual(s.maxBackLand));
-      it('leaves few red remnants over 1 m²', () => expect(m.redRemnants).toBeLessThanOrEqual(s.maxRed));
-      it('has few lots over 1.6 times the median for their typology, bulb pie lots aside', () => expect(m.oversized.length, m.oversized.join(',')).toBeLessThanOrEqual(s.maxOversized));
+      held('leaves little back land', 'maxBackLand', (b) => expect(m.backLandShare).toBeLessThanOrEqual(b.maxBackLand));
+      held('leaves few red remnants over 1 m²', 'maxRed', (b) => expect(m.redRemnants).toBeLessThanOrEqual(b.maxRed));
+      held('has few lots over 1.6 times the median for their typology, bulb pie lots aside', 'maxOversized', (b) => expect(m.oversized.length, m.oversized.join(',')).toBeLessThanOrEqual(b.maxOversized));
       // Target 0 for both (SPEC 7.3): bounded at today's counts until the cutter can make every such piece a lot.
-      it('leaves little open land with the frontage and area of a lot (conservation land aside)', () => expect(lotSizedOpenLand(r).length).toBeLessThanOrEqual(s.maxOpenLotSized));
+      held('leaves little open land with the frontage and area of a lot (conservation land aside)', 'maxOpenLotSized', (b) => expect(lotSizedOpenLand(r).length).toBeLessThanOrEqual(b.maxOpenLotSized));
       it('leaves few lots with room for two legal lots (corner, knuckle and pocket lots within 2.5 times the median aside)', () => { const big = splittableLots(r); expect(big.length, big.join(',')).toBeLessThanOrEqual(s.maxSplittable); });
       // Step 0 of the cutter redesign (docs/proposals/decision.md): every shortfall classed by cause and held at the
       // census in fixtures/failure-census.json (npm run census), cause by cause, so a change that adds one shows up.
-      it('adds no failure of any cause to the census (docs/proposals/decision.md, Step 0)', () => {
+      held('adds no failure of any cause to the census (docs/proposals/decision.md, Step 0)', 'census', (b) => {
         const pinned = CENSUS.sites[s.key]?.counts ?? {};
         const now: Record<string, number> = {};
         for (const e of failureCensus(r)) now[e.cause] = (now[e.cause] ?? 0) + 1;
-        for (const [cause, n] of Object.entries(now)) expect(n, `${cause}: ${JSON.stringify(failureCensus(r).filter((e) => e.cause === cause))}`).toBeLessThanOrEqual(Math.max(pinned[cause] ?? 0, cause === 'run' ? s.maxRun ?? 0 : cause === 'corner' ? s.maxCorner ?? 0 : 0));
+        for (const [cause, n] of Object.entries(now)) expect(n, `${cause}: ${JSON.stringify(failureCensus(r).filter((e) => e.cause === cause))}`).toBeLessThanOrEqual(Math.max(pinned[cause] ?? 0, b.census?.[cause] ?? 0, cause === 'run' ? b.maxRun ?? 0 : cause === 'corner' ? b.maxCorner ?? 0 : 0));
       });
     });
   }

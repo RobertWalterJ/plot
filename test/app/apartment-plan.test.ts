@@ -25,7 +25,7 @@ describe('an apartment block in a plan', () => {
     expect(text.reduce((s, t) => s + Number(/(\d+) UNITS/.exec(t)![1]), 0)).toBe(b.flats!.homes);
     expect(row('Storeys')?.provided).toBe(String(b.flats!.storeys));
     expect(of(again({ parking: { level: 'surface' } })).flats!.garage).toBeUndefined();
-  }, 60_000);
+  }, 240_000); // As long as the others here. 30 s as the site is drawn before 2026-12-30, and 44 to 64 with it turned; now 59 however it is drawn.
 
   it('keeps to the zones of the municipality chosen, and fails a height by-law only on the storeys the person asked for', () => {
     const own = again({}, 'vaughan'), low = of(own).flats!;

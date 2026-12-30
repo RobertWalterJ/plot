@@ -34,7 +34,7 @@ import {
 import { polygonIndex, subtractNear, type PolygonIndex } from '../../geometry/spatial.ts';
 import { lotFrontageBy, type WidthLine } from './frontage.ts';
 import { cleanRing, DEFAULT_SHAPE_PARAMS, measureShape, minInteriorAngle, type ShapeParams } from './shape.ts';
-import { DEFAULT_VALIDITY_PARAMS, HONEST, LARGE_LEFTOVER, UNREACHED, UNREACHED_LAND, distToRow, fabricFaults, lotFailsGate, lotFaults, withRowReads } from './validity.ts';
+import { DEFAULT_VALIDITY_PARAMS, HONEST, LARGE_LEFTOVER, LONG_REVIEW, UNREACHED, UNREACHED_LAND, distToRow, fabricFaults, lotFailsGate, lotFaults, withRowReads } from './validity.ts';
 import { blockStrips, cutStrip, setbackMeasure, sideAt, type Division, type Strip } from './cutter.ts';
 import { solveRun, type RunEdge, type RunKind } from './runDP.ts';
 import { cleanOutline, collapseShortEdges, frontageChains, type Chain } from './cells.ts';
@@ -417,7 +417,7 @@ export const OPEN_SPACE_CANDIDATE = 'No use yet. It fronts a street, but Plot fo
 export const BEHIND_LOTS = 'Land behind the lots, along the edge of the lot block: it joins the open space block beside it.';
 export const PENDING = 'Still working: street land with room for a lot, not yet searched for one.';
 export const DEEP_REVIEW = 'Runs past the maximum depth to take land behind the lots beside it: check its shape and size.';
-export const LONG_REVIEW = 'Runs well past the maximum depth: the land at its back has no use of its own. Check whether a street, a lane or another use could reach it.';
+export { LONG_REVIEW };
 export const NO_HOUSE_REVIEW = 'No house plan fits inside its yards: change its lines, its type, or join it to a lot beside it.';
 export const JOINED_REVIEW = 'Took in street land beside it that no lot could be cut from, so no land is left over: check its shape and size.';
 export const PARKETTE = 'No use yet: the tip of a block where two streets converge, too narrow for a lot. It could be a parkette. Its streets meet at a point, so the lots beside it are through lots fenced along one street.';
@@ -717,7 +717,17 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const bands = input.bands;
   /** A band's name in the tally, or none. */
   const bandAt = (p: Pt): string => (bands ? `${bands.of(p)}|` : '');
-  const stripBand = (F: readonly Pt[]) => bandAt(F[F.length >> 1]!);
+  /** The band of a row: read half a lot in from the middle of its street front, about where its lots are counted (`addTo`). */
+  const stripBand = (F: readonly Pt[]): string => {
+    if (!bands) return '';
+    let left = F.slice(1).reduce((n, b, i) => n + Math.hypot(b.x - F[i]!.x, b.y - F[i]!.y), 0) / 2;
+    for (const [i, b] of F.slice(1).entries()) {
+      const a = F[i]!, l = Math.hypot(b.x - a.x, b.y - a.y); if (l < left || !l) { left -= l; continue; }
+      const u = { x: (b.x - a.x) / l, y: (b.y - a.y) / l }, m = { x: a.x + u.x * left, y: a.y + u.y * left }, d = (Number.isFinite(targetDepth) ? targetDepth : 0) / 2;
+      return bandAt([1, -1].map((s) => ({ x: m.x - s * u.y * d, y: m.y + s * u.x * d })).find((q) => !!current && pointInPolygon(q, current)) ?? m);
+    }
+    return bandAt(F[F.length - 1]!);
+  };
   const goalIn = (band: string, id: string): number => (band ? bands!.mixes[Number(band.slice(0, -1))]![id] ?? 0 : target.get(id) ?? 0);
   const addTo = (m: Map<string, number>, l: Lot, w: number) => { m.set(l.typology, (m.get(l.typology) ?? 0) + w); if (bands) { const k = bandAt(centroid(l.polygon.outer)) + l.typology; m.set(k, (m.get(k) ?? 0) + w); } };
   /** How far a tally is from its target, in a band or over the site (percentage points). */

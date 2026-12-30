@@ -33,7 +33,7 @@ describe('streets made to suit the programme', () => {
   const lay = (round: RoundWant[], fixed: Pt[][] = [[pt(150, 0), pt(150, 420)]]) => {
     let doc: Doc = { ...base, accessPoints: [{ id: 'a', at: pt(150, 0), externalClass: 'collector', movement: 'full' }], streets: fixed.map((points, i) => ({ id: `k${i}`, points, roadClass: 'major-local', corner: 0, keep: true as const })), planned: [{ id: 'p0', item: 'i0', use: 'park', ring: park, keep: true, ...(round.length ? { round } : {}) }], brief: [{ id: 'i0', use: 'park', count: 1, area: 3900 }], principles: { ...base.principles, lanes: { ...base.principles.lanes, on: true } } };
     const ids = defaultPresetIds(doc), r = curvedStreets(doc, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids));
-    doc = { ...doc, streets: [...doc.streets, ...r.streets.filter((x) => !fixed.some((_, i) => x.id === `k${i}`))], planned: r.planned.length ? r.planned : doc.planned, brief: r.brief, openSpace: r.openSpace };
+    doc = { ...doc, streets: [...doc.streets, ...r.streets.filter((x) => !fixed.some((_, i) => x.id === `k${i}`))], planned: r.planned.length ? r.planned : doc.planned, brief: r.brief, openSpace: r.openSpace, ...(r.frame ? { frame: r.frame } : {}) };
     return { doc, notes: r.notes };
   };
   const strip = (doc: Doc) => JSON.stringify(doc.streets.map((s) => s.points));

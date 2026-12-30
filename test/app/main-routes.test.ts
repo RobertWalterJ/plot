@@ -11,7 +11,7 @@ import { landAccount } from '../../src/app/landAccount.ts';
 import { curvedStreets, noStreetLand } from '../../src/app/pattern.ts';
 import { loadCombined, roadClasses } from '../../src/app/rulesets.ts';
 import { computeFabric, computeRoads, noCornerLand } from '../../src/app/subdivide.ts';
-import { LARGE_LEFTOVER, LEFTOVER_PARK_BLOCK } from '../../src/generators/lots/index.ts';
+import { LEFTOVER_PARK_BLOCK } from '../../src/generators/lots/index.ts';
 import { relationsOf, type BlockAsk, type PlacedBlock } from '../../src/principles/blocks.ts';
 import { distToLine, Layout, type CurvilinearInput, type Placed } from '../../src/principles/curvilinear.ts';
 import { networkWorth } from '../../src/principles/hierarchy.ts';
@@ -80,7 +80,7 @@ describe('the worth of a network, stopped early', () => {
 describe('a main street chosen among several', () => {
   const lay = () => {
     const base = layoutStreets(SITE, [], 'curvilinear', 'hierarchy', [], { lead: 'main' }).doc, ask = { ...base, accessPoints: WAYS, openSpace: [{ id: 'k', ring: KEPT.outer, use: 'conservation', source: 'user' }] } as unknown as Doc, ids = defaultPresetIds(ask);
-    const r = curvedStreets(ask, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids)), doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief } as Doc;
+    const r = curvedStreets(ask, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids)), doc = { ...ask, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, ...(r.frame ? { frame: r.frame } : {}) } as Doc;
     const roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea, regular: doc.lotMix.regular, keepOut: noCornerLand(doc), stopAt: noStreetLand(doc) } as never);
     return { r, roads, fabric: computeFabric(fabricRequest(doc, roads)) };
   };
@@ -104,7 +104,8 @@ describe('a main street chosen among several', () => {
     expect(a.unresolved + a.pending).toBeGreaterThan(5000);
   });
   it('suggests a park on a leftover piece only while it is small, and never makes one', () => {
-    const own = fabric.remnants.filter((x) => x.reason === LEFTOVER_PARK_BLOCK), large = fabric.remnants.filter((x) => x.reason === LARGE_LEFTOVER);
+    const own = fabric.remnants.filter((x) => x.reason === LEFTOVER_PARK_BLOCK), large = fabric.remnants.filter((x) => !x.planned && !x.kept && polygonArea(x.polygon) > 4 * 36 ** 2);
+    // Large by its size, not by the reason given for it: there are several reasons, and which applies turns on the layout.
     for (const x of own) expect(polygonArea(x.polygon)).toBeLessThanOrEqual(4 * 36 ** 2);
     for (const x of fabric.remnants.filter((x) => x.could)) expect(x.use).toBeUndefined();
     expect(landAccount(fabric).suggested).toBeCloseTo(fabric.remnants.filter((x) => x.could).reduce((s, x) => s + polygonArea(x.polygon), 0), 3);

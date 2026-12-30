@@ -38,7 +38,7 @@ export function proposeOn(name: keyof typeof OPEN_SITES, more: Partial<Site> = {
     ...(s.lanes ? { principles: { ...base.principles, lanes: { ...base.principles.lanes, on: true } } } : {}),
   } as unknown as Doc;
   const ids = defaultPresetIds(doc), fixed = doc.streets, r = curvedStreets(doc, findPattern('curvilinear')!, loadCombined(ids), roadClasses(ids));
-  doc = { ...doc, streets: [...fixed, ...r.streets.filter((x) => !fixed.some((f) => f.id === x.id))], openSpace: r.openSpace, planned: [...doc.planned.filter((p) => !r.planned.some((q) => q.id === p.id)), ...r.planned], brief: r.brief };
+  doc = { ...doc, streets: [...fixed, ...r.streets.filter((x) => !fixed.some((f) => f.id === x.id))], openSpace: r.openSpace, planned: [...doc.planned.filter((p) => !r.planned.some((q) => q.id === p.id)), ...r.planned], brief: r.brief, ...(r.frame ? { frame: r.frame } : {}) };
   const roads = computeRoads({ site: polygon([...doc.boundary]), streets: centrelinesOf(doc.streets), binding: bindingFor(doc, doc.zones.id), minBlockArea: DEFAULTS.minBlockArea, regular: doc.lotMix.regular, keepOut: noCornerLand(doc), stopAt: noStreetLand(doc) });
   return { doc, roads, notes: r.notes };
 }

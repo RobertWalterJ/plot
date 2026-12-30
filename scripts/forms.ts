@@ -1,5 +1,5 @@
 /**
- * Nine invented sites, each drawn in ten equal forms, and in two that are nearly equal (SPEC 26.15): what the plan is in each,
+ * Eleven invented sites, each drawn in ten equal forms, and in two that are nearly equal (SPEC 26.15): what the plan is in each,
  * put back and set beside the plan as drawn. Evidence, not a test of what is right.
  *   FORMS_FILE=a.json npm run forms          all of them, about 25 minutes on one processor
  *   SITES=six,ell FORMS=q1,mirror            only these. The form as drawn is always made

@@ -17,11 +17,11 @@ describe('streets', () => {
   }, 60_000);
 });
 describe('the whole plan', () => {
-  // One turned, one mirrored and one put at map coordinates here. All nine sites in all ten forms are measured by npm run forms.
-  it.each([['six', 'q1'], ['rect', 'odd'], ['four', 'mirror'], ['ell', 'map']] as const)('%s, %s: every lot, and every figure it is judged by', (k, id) => {
+  // One turned, one mirrored and one put at map coordinates here, one whose open land is cut out of its blocks, and two with parks, lanes and building blocks. All eleven sites in all ten forms are measured by npm run forms.
+  it.each([['six', 'q1'], ['rect', 'odd'], ['four', 'mirror'], ['ell', 'map'], ['sixCluster', 'q2'], ['lanes', 'odd'], ['blocks', 'q1']] as const)('%s, %s: every lot, and every figure it is judged by', (k, id) => {
     const base = laidIn(k, by('drawn')), a = outcome(laidIn(k, by(id)), by(id), base), b = outcome(base, by('drawn'), base);
     expect(a.sameLots).toBe(b.lots); expect(a.lots).toBe(b.lots); expect(a.types).toEqual(b.types); expect(a.sameUndecided).toBeGreaterThan(0.99);
     expect([a.short, a.noHouse, a.faults]).toEqual([b.short, b.noHouse, b.faults]); expect(a.mixGap).toBeCloseTo(b.mixGap, 6);
     for (const [name, v] of Object.entries(b.figures)) expect(Math.abs((a.figures[name] ?? NaN) - v), name).toBeLessThan(1e-3 * Math.max(1, Math.abs(v)));
-  }, 60_000);
+  }, 300_000); // Two whole plans of up to 12 ha each.
 });

@@ -141,7 +141,8 @@ export function checkFire(q: FireQuery, r: ServiceRules): Pick<BlockServices, 'f
     const least = Math.min(...inner.flatMap((i) => band.map((b) => (pointInPolygon(q.doors[i]!.at, b) ? 0 : nearest(q.doors[i]!.at, [...b.outer, b.outer[0]!])))));
     add({ item: 'fireFace', label: 'Fire route setback from entrances', ...cite('fire.faceMin'), status: least >= v['fire.faceMin'] - 0.05 ? 'meets' : 'below', text: `${n1(least)} m provided, ${n1(v['fire.faceMin'])} m minimum.`, ...fails('fire.faceMin', least < v['fire.faceMin'] - 0.05, least) });
     // A route that loops, or has a second way out, has no dead end.
-    const round = q.room.pavement.some((p) => p.holes.length) || q.room.pavement.some((p) => q.room!.gates.filter((g) => nearest(g.at, [...p.outer, p.outer[0]!]) < 1).length > 1);
+    // Pieces of one drive can lie a hair apart, or not, by how the block is turned on the sheet: they are one drive.
+    const paved = offset(offset(q.room.pavement, SEAM), -SEAM), round = paved.some((p) => p.holes.length) || paved.some((p) => q.room!.gates.filter((g) => nearest(g.at, [...p.outer, p.outer[0]!]) < 1).length > 1);
     // With one way in, the dead end runs from the public street. A T on the way lets a truck turn, and then only the lane past it counts.
     const along = (l: readonly Pt[], from = 0) => l.reduce((s, p, i) => (i > from ? s + Math.hypot(p.x - l[i - 1]!.x, p.y - l[i - 1]!.y) : s), 0), tees = q.room.turns.filter((t) => t.length >= v['fire.turnHead'] - 0.05);
     const whole = round ? q.deadEnd ?? 0 : Math.max(...lines.map((l) => along(l))), after = (l: readonly Pt[]) => along(l, Math.max(0, ...tees.map((t) => { let k = 0, d = W; l.forEach((p, i) => { const e = Math.hypot(p.x - t.at.x, p.y - t.at.y); if (e < d) { d = e; k = i; } }); return k; })));

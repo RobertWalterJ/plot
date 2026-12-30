@@ -1,6 +1,6 @@
 /**
  * Invented sites laid out in every form of forms.ts (SPEC 26.15), and what their plans are compared by. Six are from the
- * review of 2026-12-30. The last three have a street, a slant or fixed blocks that single out one side.
+ * review of 2026-12-30. The next three have a street, a slant or fixed blocks that single out one side, and the last two have more on them.
  */
 import { polygonArea, polygon, totalArea, type Polygon, type Pt } from '../src/geometry/index.ts';
 import { applyPattern, curvedStreets } from '../src/app/pattern.ts';
@@ -32,6 +32,10 @@ export const FORM_SITES: Record<string, Doc> = {
     brief: [{ id: 'k', use: 'park', count: 1, area: null }, { id: 'j', use: 'school', count: 1, area: null }],
   } as Partial<Doc>),
 };
+// Two more on the six-sided site: parks, a pond and rear lanes, and a park beside blocks of condominium towns, apartments and shops.
+const ask = (use: string, count: number, area: number | null) => ({ id: use, use, count, area }), SIXTH = FORM_SITES.six!;
+FORM_SITES.lanes = { ...SIXTH, brief: [ask('park', 2, null), ask('stormwater', 1, null)], principles: { ...SIXTH.principles, lanes: { ...SIXTH.principles.lanes, on: true } } } as Doc;
+FORM_SITES.blocks = { ...SIXTH, brief: [ask('park', 1, null), ask('condo_townhouse', 1, 8000), ask('apartment', 1, 6000), ask('commercial', 1, 5000)] } as Doc;
 
 /** The project with its streets, as the app proposes them. */
 export function proposed(doc: Doc): Doc {

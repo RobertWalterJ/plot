@@ -126,6 +126,9 @@ const SHAPE_RULES = /^(lot\.shape\.|lot\.group\.)/;
 /** Room for rounding (m) where a limit gives way to exactly what the by-law leaves. A tolerance, not a standard. */
 const ROUNDING = 0.01;
 
+export const LONG_REVIEW = 'Runs well past the maximum depth: the land at its back has no use of its own. Check whether a street, a lane or another use could reach it.';
+/** A lot whose shape the person is asked to look at. It may miss Plot's own shape limits; a lot that is only deep may not. */
+export const tookLand = (l: { review?: string }): boolean => !!l.review && l.review !== LONG_REVIEW;
 interface GateLot { id: string; polygon: Polygon; violations: readonly { ruleId: string }[]; requirements?: { frontage?: { value: number }; side?: { value: number } }; kind?: string; envelope?: Polygon | null; corner?: boolean; knuckle?: boolean; pocket?: boolean; wideEnd?: true; review?: string; typology?: string; frontage?: number }
 interface GatePiece { polygon: Polygon; kind?: 'block' | 'remnant'; use?: string; reason?: string }
 
@@ -635,7 +638,7 @@ export function fabricFaults(lots: readonly GateLot[], row: readonly Polygon[], 
         };
         const off = Math.min(prevFront ? offAt(true) : Infinity, nextFront ? offAt(false) : Infinity);
         if (x0(across, k)) stats?.skews.push(off);
-        if (off > p.sideSkewDeg + 1e-6) out.push({ kind: 'skewed-side', ref: l.id, ...(across.some((x) => lots[x]!.review) ? { review: true } : {}), detail: `a side lot line ${off.toFixed(0)} degrees off square to the street, over ${p.sideSkewDeg}` });
+        if (off > p.sideSkewDeg + 1e-6) out.push({ kind: 'skewed-side', ref: l.id, ...(across.some((x) => tookLand(lots[x]!)) ? { review: true } : {}), detail: `a side lot line ${off.toFixed(0)} degrees off square to the street, over ${p.sideSkewDeg}` });
       } else across.forEach((x) => neighbours.add(x));
     }
     for (const x of sideNeighbours) {
@@ -684,7 +687,7 @@ export function validityFaults(input: { lots: readonly GateLot[]; remnants: read
   });
   for (const l of input.lots) out.push(...lotFaults(l, input.row, p, input.relief));
   out.push(...fabricFaults(input.lots, input.row, p));
-  const review = new Set(input.lots.filter((l) => l.review).map((l) => l.id));
+  const review = new Set(input.lots.filter(tookLand).map((l) => l.id));
   // A review lot's own shape rules are listed apart from any other rule it breaks, so neither hides the other.
   for (const f of out.filter((x) => x.kind === 'lot-rule' && review.has(x.ref))) {
     const rules = f.detail.split(', '), own = rules.filter((d) => OWN_SHAPE.test(d)), other = rules.filter((d) => !OWN_SHAPE.test(d));

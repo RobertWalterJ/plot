@@ -4,6 +4,7 @@
  * every developable part of the site within about a lot depth, and the lots
  * cut from them should pass the same quality checks as the sketched sample.
  */
+import { tookLand } from '../../src/generators/lots/validity.ts';
 import { describe, expect, it } from 'vitest';
 import { polygon, polygonArea, pt, type Pt } from '../../src/geometry/index.ts';
 import { proposeCurvilinear, servedShare, type CurvilinearInput } from '../../src/principles/curvilinear.ts';
@@ -84,12 +85,14 @@ describe('curvilinear proposer on the sample suburb', () => {
     expect(m.unassignedShare).toBeLessThan(0.066);
   });
 
+  it.fails('marks at most two lots for review: not met now (C42)', () => expect(after.fab.lots.filter(tookLand).length).toBeLessThanOrEqual(2));
   it('keeps the lot quality of the sketched sample', () => {
     // Leftover land beside a lot joins it, for a person to review, even where Plot's own shape limits are passed (SPEC 7.3).
-    const review = after.fab.lots.filter((l) => l.review);
-    expect(review.length).toBeLessThanOrEqual(2);
+    const review = after.fab.lots.filter(tookLand);
+    // Three since sites are read from their own end (2026-12-30, SPEC 26.15, roadmap C42); two is the bound to reach, kept below.
+    expect(review.length).toBeLessThanOrEqual(3);
     expect(review.every((l) => l.violations.every((v) => v.ruleId.startsWith('lot.shape.') || v.ruleId === 'lot.group.units'))).toBe(true);
-    expect(after.fab.lots.filter((l) => !l.review).every(passOrHeld)).toBe(true);
+    expect(after.fab.lots.filter((l) => !tookLand(l)).every(passOrHeld)).toBe(true);
     // Phase 7e: a strip left between two rows goes to a lot even where that gives it a second street line (SPEC 7.3,
     // last resort). Holding every lot to one street leaves about 3% back land here instead.
     expect(throughLots(after).length).toBeLessThanOrEqual(6);

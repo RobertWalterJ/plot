@@ -3,7 +3,7 @@
  * corner, and with extra points along its straight sides. None of that is a planning decision, so none of it may change the
  * plan. The generators search in steps from a first corner and settle near ties by the order they meet them in, so each stage
  * works in a frame taken from the land itself: along the longer side of the tightest rectangle round the site, from the end
- * and the side with more of the land. What does belong to the ground under the drawing (a compass bearing, levels) is
+ * and the side with less of the land. What does belong to the ground under the drawing (a compass bearing, levels) is
  * carried into the frame and is not made to agree.
  *
  * The frame is three places on the ground, so whatever moves a whole project moves its frame with it.
@@ -73,8 +73,9 @@ export function siteFrame(ring: readonly Pt[], marks: readonly Pt[] = []): SiteF
       const along = { x: s * a.x, y: s * a.y }, across = { x: t * c.x, y: t * c.y }, on = (p: Pt): Pt => ({ x: p.x * along.x + p.y * along.y, y: p.x * across.x + p.y * across.y });
       const q = site.map(on), b = bounds(q), c0 = on(mid), rel = (p: Pt) => [p.x - b.minX, p.y - b.minY];
       const lean = (v: number, lo: number, hi: number) => (2 * v - lo - hi) / size;
-      // More of the land at the start and on the near side; then the ways in farther along and nearer; then the corners in order.
-      return { u: along, v: across, key: [lean(c0.x, b.minX, b.maxX), lean(c0.y, b.minY, b.maxY), ...listed(first.map((m) => rel(on(m))).map(([x, y]) => [-x!, y!])), ...listed(q.map(rel))].map((x, i) => (i < 2 ? x : x / size)) };
+      // Less of the land at the start and on the near side; then the ways in farther along and nearer; then the corners in order.
+      // Any end would do, so long as it is always the same one. This was the best of the four over nineteen plans (SPEC 26.15).
+      return { u: along, v: across, key: [-lean(c0.x, b.minX, b.maxX), -lean(c0.y, b.minY, b.maxY), ...listed(first.map((m) => rel(on(m))).map(([x, y]) => [-x!, y!])), ...listed(q.map(rel))].map((x, i) => (i < 2 ? x : x / size)) };
     })));
   });
   // One thing at a time, and only what is still level goes on to the next.
@@ -117,6 +118,10 @@ export function inFrame(f: SiteFrame): InFrame {
   const out = (q: Pt) => p.back({ x: snap(q.x), y: snap(q.y) });
   return { into: (v) => carried(v, p.into, p.mirrored), back: (v) => carried(v, out, p.mirrored), ground: p.back, bearing: (a) => sign * (a - p.turn), bearingBack: (a) => sign * a + p.turn, mirrored: p.mirrored };
 }
+/** Work on shapes, each piece done in a frame: what it is given goes in, and what it makes comes out. Not for work whose answer holds an angle. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const eachInFrame = <T extends Record<string, (...a: any[]) => unknown>>(f: InFrame, work: T): T =>
+  Object.fromEntries(Object.entries(work).map(([k, make]) => [k, (...a: unknown[]) => f.back(make(...f.into(a)))])) as T;
 /** The site's outline in its frame: its corners alone, anticlockwise from the lowest. */
 export function framedRing(ring: readonly Pt[], f: InFrame): Pt[] {
   const r = corners(f.into([...ring])), run = signedArea(r) < 0 ? [...r].reverse() : r;

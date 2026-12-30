@@ -4,7 +4,7 @@
  * by eye (side lines square to the street, lots on one street, back land).
  */
 import { closestOnSegment, intersection, labelPoint, lineLength, offset, pointInPolygon, polygon, polygonArea, pt, totalArea, type Polygon, type Pt } from '../src/geometry/index.ts';
-import { DEFAULT_VALIDITY_PARAMS } from '../src/generators/lots/validity.ts';
+import { DEFAULT_VALIDITY_PARAMS, tookLand } from '../src/generators/lots/validity.ts';
 import { DEFAULT_OPEN_SPACE_PARAMS, type LotCache } from '../src/generators/lots/index.ts';
 import { freshDoc, makeRoot, bindingFor, defaultPresetIds, type Doc, type Street } from '../src/app/docmodel.ts';
 import { applyHouseStyle, applyPattern, curvedStreets } from '../src/app/pattern.ts';
@@ -25,10 +25,10 @@ export type Layout = ReturnType<typeof runLayout>;
 /** Milliseconds per stage of runLayout, for the timing harness (scripts/timing.ts). */
 export interface StageTimes { streets: number; roads: number; fabric: number }
 /** Options for runLayout: stage times to fill in, and whether the leftover search runs (SPEC Phase 14). */
-export interface RunOptions { /** Where the curvilinear streets are laid out from (SPEC 6.22); left out, the better of the two. */ lead?: 'best' | 'edges' | 'main'; /** Regular rows (LotInput.regular). */ regular?: boolean; /** Blocks finished side by side; left out, by the size of the site. */ sideBySide?: boolean; /** Whether the site is planned as a neighbourhood; left out, Plot's own choice by size. */ plan?: 'auto' | 'on' | 'off'; /** Walkways across blocks longer than 120 m. */ walkways?: boolean; /** A zoning preset by id, in place of Toronto's. */ zoning?: string; /** Road standards by id, in place of Toronto's. */ engineering?: string; times?: StageTimes; leftovers?: 'resolve' | 'defer' | 'held'; share?: { part: number; of: number }; cache?: LotCache; ownMix?: boolean; /** A house style by id (SPEC section 8). */ houses?: string; /** Rear lanes on for the whole layout (SPEC 7.5). */ lanes?: boolean; /** Main street rows, with rear lanes. */ rows?: boolean; /** The existing ground (SPEC Phase 16). */ levels?: StreetGround }
+export interface RunOptions { /** The frame the given streets were laid out in, as a project keeps it (Doc.frame). */ frame?: Doc['frame']; /** Where the curvilinear streets are laid out from (SPEC 6.22); left out, the better of the two. */ lead?: 'best' | 'edges' | 'main'; /** Regular rows (LotInput.regular). */ regular?: boolean; /** Blocks finished side by side; left out, by the size of the site. */ sideBySide?: boolean; /** Whether the site is planned as a neighbourhood; left out, Plot's own choice by size. */ plan?: 'auto' | 'on' | 'off'; /** Walkways across blocks longer than 120 m. */ walkways?: boolean; /** A zoning preset by id, in place of Toronto's. */ zoning?: string; /** Road standards by id, in place of Toronto's. */ engineering?: string; times?: StageTimes; leftovers?: 'resolve' | 'defer' | 'held'; share?: { part: number; of: number }; cache?: LotCache; ownMix?: boolean; /** A house style by id (SPEC section 8). */ houses?: string; /** Rear lanes on for the whole layout (SPEC 7.5). */ lanes?: boolean; /** Main street rows, with rear lanes. */ rows?: boolean; /** The existing ground (SPEC Phase 16). */ levels?: StreetGround }
 
 /** The streets of a layout, as proposed or given, and the rights-of-way drawn from them: runLayout without its lots. */
-export function layoutStreets(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], { times, houses, lanes, rows, walkways, levels, zoning, engineering, regular, plan, lead }: RunOptions = {}) {
+export function layoutStreets(site: Pt[], streets: readonly Street[] | 'propose', patternId?: string, style?: 'hierarchy' | 'grid' | 'cluster', accessPoints: readonly SiteAccess[] = [], { times, houses, lanes, rows, walkways, levels, zoning, engineering, regular, plan, lead, frame }: RunOptions = {}) {
   let doc: Doc = freshDoc();
   if (regular !== undefined) doc = { ...doc, lotMix: { ...doc.lotMix, regular } };
   if (plan) doc = { ...doc, centres: { ...doc.centres, plan } };
@@ -52,7 +52,7 @@ export function layoutStreets(site: Pt[], streets: readonly Street[] | 'propose'
     doc = { ...doc, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, ...(r.frame ? { frame: r.frame } : {}) };
     notes = r.notes;
   } else {
-    doc = { ...doc, streets: streets.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })) };
+    doc = { ...doc, streets: streets.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })), ...(frame ? { frame } : {}) };
   }
   const t1 = performance.now(), roads = computeRoads(roadsAsked(doc));
   if (times) times.roads = performance.now() - t1;
@@ -207,8 +207,8 @@ export function planMetrics(r: Layout, bigFactor = 1.6) {
     openSpaceShare: open / site,
     redRemnants: r.fab.remnants.filter((x) => x.kind !== 'block' && totalArea([x.polygon]) > 1).length,
     orphans: orphans(r).length,
-    oversized: r.fab.lots.filter((l) => l.area > bigFactor * median.get(l.typology)! && !bulbPie(r, l) && !l.review).map((l) => l.number),
-    review: r.fab.lots.filter((l) => l.review).length,
+    oversized: r.fab.lots.filter((l) => l.area > bigFactor * median.get(l.typology)! && !bulbPie(r, l) && !tookLand(l)).map((l) => l.number),
+    review: r.fab.lots.filter(tookLand).length,
   };
 }
 
