@@ -2,14 +2,14 @@ import { planTypes } from '../docmodel.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { compare, partialMeasure, standings, UNDECIDED, type Measures, type Objective } from '../../core/scenarios.ts';
 import { basisNote, basisOf, type SavedScenario } from '../scenarios.ts';
-import { measuresKnown, notesKnown, rememberMeasures, STREET_LENGTH, UNRESOLVED } from '../measures.ts';
+import { HELD, IDLE, measuresKnown, NO_HOUSE, NO_PLAN, notesKnown, rememberMeasures, STREET_LENGTH, UNPLANNED, UNRESOLVED } from '../measures.ts';
 import { createRunner } from '../runner.ts';
 import { AIMS, alternative, outcomeOf, waitingOn, whyAlike } from '../alternatives.ts';
 import { layoutCurrent } from '../exportAction.ts';
 import { useStore } from '../store.ts';
 import { VersionChanges } from './VersionChanges.tsx';
 
-const INVERT = new Set(['lots needing relief', 'lots needing action', 'deviations', UNDECIDED, UNRESOLVED, STREET_LENGTH]); // more is worse
+const INVERT = new Set(['lots needing relief', 'lots needing action', 'deviations', UNDECIDED, UNRESOLVED, HELD, UNPLANNED, IDLE, NO_HOUSE, NO_PLAN, STREET_LENGTH]); // more is worse
 const fmt = (n: number) => (Math.abs(n) >= 1000 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('en-CA');
 
 /** Plans that each follow one aim, with the streets and everything fixed as they are. */

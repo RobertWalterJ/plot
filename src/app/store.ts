@@ -74,6 +74,7 @@ import { loadCustoms, persistCustoms, type CustomEntry } from './customRulesets.
 import { loadCombined, roadClasses, setCustomEntries } from './rulesets.ts';
 import { alternative } from './alternatives.ts';
 import type { Accepted } from './localRedesign.ts';
+import { siteFrame } from '../geometry/siteFrame.ts';
 import { keptNow, withRecords } from './acceptedDesigns.ts';
 import { versionPlan } from './versionPlan.ts';
 import { addScenario, deleteScenario, duplicateScenario, loadGoals, loadScenarios, persistGoals, persistScenarios, type Goals, renameScenario, type SavedScenario } from './scenarios.ts';
@@ -657,7 +658,9 @@ export const useStore = create<Store>((set, get) => ({
     const given: Partial<Doc> = asked.streets ? { ...asked, streets: renumbered(asked.streets, doc.streets) } : asked;
     // Land the natural hazards keep clear follows the site, the features and the municipality.
     const next = { ...doc, ...given }, follows = (next.hazards.features.length || doc.openSpace.some((o) => o.hazard)) && ((['boundary', 'hazards', 'zoningId'] as const).some((k) => k in given && given[k] !== doc[k]) || (!!given.principles && given.principles.planting !== doc.principles.planting));
-    const patch: Partial<Doc> = follows ? { ...given, openSpace: withHazardLand(next, () => newId('o')) } : given;
+    // A site with no streets yet takes its own frame from its outline (SPEC 26.15). Once there are streets the frame stays, so moving a corner does not lay out land that corner is nowhere near.
+    const framed = given.boundary && !('frame' in given) && !next.streets.length ? { frame: siteFrame(given.boundary) ?? undefined } : {};
+    const patch: Partial<Doc> = { ...framed, ...given, ...(follows ? { openSpace: withHazardLand(next, () => newId('o')) } : {}) };
     const keys = Object.keys(patch) as (keyof Doc)[];
     const before = pick(doc, keys);
     const now = Date.now();

@@ -115,7 +115,7 @@ export function pickScale(
 export interface Phasing { phases: readonly PhaseArea[]; future: readonly Pt[]; circle: (roadClass: string) => number | null; /** What the sheet says is preferred or still to be settled. */ unsettled?: readonly string[]; key: string }
 
 export type ExportSource =
-  | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; /** The project's blocks with no lots cut from them. */ others?: readonly OtherBlock[]; typologyLabels: Record<string, string>; /** What each street is called (planNames.ts). */ streetNames?: ReadonlyMap<string, string>; surveyNotes?: string[]; phasing?: Phasing }
+  | { mode: 'subdivision'; site: Polygon; roads: RoadResult; fabric: FabricResult; /** The project's blocks with no lots cut from them. */ others?: readonly OtherBlock[]; /** The land of each lot past the depth wanted (m2), by lot id (planEvaluation.ts). */ past?: ReadonlyMap<string, number>; typologyLabels: Record<string, string>; /** What each street is called (planNames.ts). */ streetNames?: ReadonlyMap<string, string>; surveyNotes?: string[]; phasing?: Phasing }
   | { mode: 'parking'; boundary: Polygon; layout: ParkingLayout; surveyNotes?: string[] };
 
 export interface ExportPlan {
@@ -196,7 +196,7 @@ export function exportFile(kind: ExportKind, src: ExportSource, s: ExportSetting
       return { name: 'plot-land-use-schedule.csv', mime: 'text/csv', data: scheduleCsv(plan.schedule) };
     case 'csv-lots':
       if (src.mode !== 'subdivision') throw new Error('No lot table in this mode.');
-      return { name: 'plot-lot-table.csv', mime: 'text/csv', data: lotTableCsv(src.fabric.lots) };
+      return { name: 'plot-lot-table.csv', mime: 'text/csv', data: lotTableCsv(src.fabric.lots, src.past) };
     case 'csv-stats':
       if (src.mode !== 'parking') throw new Error('No parking statistics in this mode.');
       return { name: 'plot-parking-statistics.csv', mime: 'text/csv', data: parkingStatsCsv(src.boundary, src.layout) };

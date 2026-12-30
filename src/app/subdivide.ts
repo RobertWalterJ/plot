@@ -15,10 +15,11 @@ import { isLine } from '../geometry/width.ts';
 import { requireSound } from '../geometry/outline.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, LotCache, MIX_GAP, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { measureLots, type LotShape } from '../generators/lots/index.ts';
+import { LONG_REVIEW } from '../generators/lots/index.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE, UNREACHED_LAND } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
-import { DEFAULT_VALIDITY_PARAMS, lotFailsGate, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
+import { DEFAULT_VALIDITY_PARAMS, distToRow, lotFailsGate, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
 import { checkConservationAccess, checkParkAccess, type ParkParcel } from '../generators/parks/access.ts';
 import type { TrafficEstimate } from '../principles/traffic.ts';
 import { checkRiroOnly, checkTraffic, usable, type SiteAccess } from './access.ts';
@@ -622,6 +623,27 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     if (r.unsplit) notes.push(`${r.unsplit} street face${r.unsplit === 1 ? ' is' : 's are'} longer than the ${m.maxBlockLength} m maximum: a walkway there would be too long or lead nowhere.`);
     if (r.unjoined.length) notes.push(`${r.unjoined.length} pedestrian access point${r.unjoined.length === 1 ? ' has' : 's have'} no walkway: no street or park can be reached in a straight line.`);
   }
+  // The part of the roads outside that homes may face, and the streets of the site without it.
+  let outsideRow: Polygon[] = []; const streetRow = q.row;
+  /** Whether a front line is on a road outside and not on a street of the site. */
+  const facesOut = (x: { a: Pt; b: Pt; role: string }): boolean => { if (x.role !== 'front' || !outsideRow.length) return false; const m = { x: (x.a.x + x.b.x) / 2, y: (x.a.y + x.b.y) / 2 }; return distToRow(m, outsideRow) < distToRow(m, streetRow); };
+  /** Whether a lot fronts a road outside with no lane behind it to take its cars: the plan's own rule forbids it. */
+  const stranded = (l: Pick<Lot, 'lines'>): boolean => !l.lines.some((x) => x.lane) && l.lines.some(facesOut);
+  /** The streets, with the road outside closed along the fronts of some lots and nowhere else. */
+  const closedTo = (ls: readonly Pick<Lot, 'lines'>[]) => [...streetRow, ...difference(outsideRow, ls.flatMap((l) => l.lines.filter(facesOut).flatMap((x) => bufferLine([x.a, x.b], 2 * EDGE.outside))))];
+  const NO_CAR = 'Fronts only the road outside, with no rear lane behind it for a car.';
+  /**
+   * The first cut, without lots that front a road outside and have no lane. Each block with one is settled by itself: those lots are given
+   * back as undecided land, or the block is taken from a cut with the road closed to them, whichever leaves less undecided. No other block changes.
+   */
+  const laneOnly = (blocks: readonly Polygon[], first: LotResult, closed: LotResult, from: number): LotResult => {
+    const part = (r: LotResult, i: number) => { const own = r.lots.filter((l) => l.block === i + 1), out = own.filter(stranded); return { lots: own.filter((l) => !out.includes(l)), remnants: [...r.remnants.filter((x) => pointInPolygon(labelPoint(x.polygon), blocks[i]!)), ...out.map((l) => ({ polygon: l.polygon, kind: 'remnant' as const, reason: NO_CAR }))], out: out.length }; };
+    const open = (x: ReturnType<typeof part>) => x.remnants.reduce((n, r) => n + ('use' in r && r.use ? 0 : polygonArea(r.polygon)), 0);
+    const parts = blocks.map((_, i) => { const a = part(first, i); if (!a.out) return a; const b = part(closed, i); return open(b) < open(a) - 1 ? b : a; });
+    const placed = new Set(blocks.flatMap((_, i) => part(first, i).remnants)), loose = first.remnants.filter((r) => !placed.has(r));
+    const kept = parts.flatMap((x) => x.lots).map((l, i) => ({ ...l, number: from + i, id: `L${from + i}`, violations: l.violations.map((v) => ({ ...v, geometryRef: `L${from + i}` })) }));
+    return { ...first, lots: kept, remnants: [...loose, ...parts.flatMap((x) => x.remnants)], violations: kept.flatMap((l) => l.violations) };
+  };
   if (lanes.length) {
     const strips = laneCuts(lanes);
     lotJobs = lotJobs.flatMap((j) => difference([j.polygon], strips).filter((p) => polygonArea(p) > 1e-6).map((polygon) => ({ ...j, polygon })));
@@ -631,7 +653,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
       lotJobs = lotJobs.map((j) => ((rows.blocks[j.id] ?? true) && takesRows(j.polygon, rows.streets) && totalArea(intersection([j.polygon], by)) > 0 ? { ...j, rows: true } : j));
     }
     // A lot may face a road outside where a lane runs behind it, and nowhere else: no driveway opens onto that road.
-    if (pr?.outside) q = { ...q, row: [...q.row, ...intersection(pr.outside, lanes.flatMap((l) => bufferLine(runPast(l.centreline, NET.short + 1), l.width / 2 + laneLimit('lotDepth.max') + EDGE.outside)))] };
+    if (pr?.outside) { outsideRow = intersection(pr.outside, lanes.flatMap((l) => bufferLine(runPast(l.centreline, NET.short + 1), l.width / 2 + laneLimit('lotDepth.max') + EDGE.outside))); q = { ...q, row: [...q.row, ...outsideRow] }; }
     // Where a walkway crosses a lane, the crossing is lane.
     for (const w of walkways) w.polygon = difference(w.polygon, strips);
   }
@@ -709,7 +731,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   if (asked.size && q.typologies.length && !q.as) for (const j of [...lotJobs].sort((a, b) => polygonArea(a.polygon) - polygonArea(b.polygon))) {
     if (!beside(j.polygon).some((x) => polygonArea(j.polygon) <= asked.get(x)! * BLOCK_SEARCH.over)) continue;
     const t: LotResult = yield* lotStepsIn({ ...lotInput([j]), startNumber: 1 }, q.frame);
-    const poor = t.remnants.some((r) => (!r.use && !r.could) || r.reason === OPEN_SPACE_CANDIDATE) || t.lots.some((l) => l.status === 'action' || l.review);
+    const poor = t.remnants.some((r) => (!r.use && !r.could) || r.reason === OPEN_SPACE_CANDIDATE) || t.lots.some((l) => l.status === 'action' || (l.review && l.review !== LONG_REVIEW));
     if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + BLOCK_SEARCH.over, BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
   }
 
@@ -805,7 +827,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const resolveOptions = { settings: b.settings, overrides: b.overrides };
     const own = ownMix(b0);
     if (!todOn || b0.rows || own) {
-      const parts = allocated.get(b0.id), cut = (holds: number) => lotStepsIn({ ...lotInput(jobs, parts ? sharedOut(parts) : own && sharesOf(own, holds)), ...(parts ? { cache: store } : {}), ...bandsFor(jobs, rules), startNumber: lots.length + 1, leftovers: q.leftovers, sideBySide: finishedSideBySide(q), ...(q.share ? { share: q.share } : {}) }, q.frame);
+      const parts = allocated.get(b0.id), cut = (holds: number, row = q.row) => lotStepsIn({ ...lotInput(jobs, parts ? sharedOut(parts) : own && sharesOf(own, holds)), row, ...(parts ? { cache: store } : {}), ...bandsFor(jobs, rules), startNumber: lots.length + 1, leftovers: q.leftovers, sideBySide: finishedSideBySide(q), ...(q.share ? { share: q.share } : {}) }, q.frame);
       // The homes a block holds are known once it is cut, so a number of homes is cut again with what the first try held.
       const guess = own?.basis === 'count' ? jobs.reduce((s, j) => s + polygonArea(j.polygon), 0) / (q.lotDepth ?? q.maxLotDepth ?? DEFAULTS.lotDepth) / (q.typologies.reduce((s, t) => s + (t.targetFrontage ?? 0), 0) / q.typologies.length || DEFAULTS.lotDepth) : 1;
       let res: LotResult = yield* cut(guess);
@@ -813,6 +835,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
         const drawn = (r: LotResult) => r.lots.reduce((s, l) => s + l.units, 0), miss = (r: LotResult) => typeIds.reduce((s, t) => s + (t !== main && own.parts[t] ? Math.abs(r.lots.reduce((n, l) => n + (l.typology === t ? l.units : 0), 0) - own.parts[t]!) : 0), 0);
         for (let k = 0, last = res; k < COUNT_TRIES && miss(res) > 0; k++) { last = yield* cut(drawn(last)); if (miss(last) < miss(res)) res = last; }
       }
+      if (res.lots.some(stranded)) res = laneOnly(jobs.map((j) => j.polygon), res, yield* cut(guess, closedTo(res.lots.filter(stranded))), lots.length + 1);
       for (const l of res.lots) lots.push({ ...l, blockId: jobs[l.block - 1]!.id });
       remnants.push(...res.remnants);
       violations.push(...res.violations.filter((v) => !v.unconfirmed));
@@ -928,6 +951,8 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     if (lines.some((x) => x.lane)) { l.lines = lines; l.lane = at.id; }
   };
   if (lanes.length) lots.forEach(reachLane);
+  // Joining small pieces can take a lot off its lane, so the rule is held once more. A lot the person shaped or chose is theirs.
+  if (outsideRow.length && !q.as) for (const l of lots.filter((x) => !x.hand && stranded(x))) { lots.splice(lots.indexOf(l), 1); remnants.push({ polygon: l.polygon, kind: 'remnant', reason: NO_CAR }); }
 
   // Leftover land beside a conservation block (the cluster style's open space) joins it: no block is held out of the
   // lots without a public use (SPEC 7.3 item 5), and next to conservation land the piece is more of it.

@@ -97,7 +97,7 @@ function judgedAgain(request: FabricRequest, plan: Whole, d: KeptDesign): { plan
     const { hand: _, ...now } = l, met = new Set(first.violations.map((v) => v.ruleId));
     for (const v of now.violations) if (!v.unconfirmed && !met.has(v.ruleId)) { met.add(v.ruleId); missed.set(v.ruleId, { ruleId: v.ruleId, title: v.title, lots: (missed.get(v.ruleId)?.lots ?? 0) + 1 }); }
     // How it came to be, which measuring does not tell.
-    return { ...now, merged: first.merged, ...(first.folded ? { folded: true } : {}), ...(first.review ? { review: first.review } : {}), ...(first.knuckle ? { knuckle: true } : {}), ...(first.pocket ? { pocket: true } : {}), ...(first.splitRefused ? { splitRefused: true } : {}) };
+    return { ...now, merged: first.merged, ...(first.folded ? { folded: true } : {}), ...(first.review && !now.review ? { review: first.review } : {}), ...(first.knuckle ? { knuckle: true } : {}), ...(first.pocket ? { pocket: true } : {}), ...(first.splitRefused ? { splitRefused: true } : {}) };
   });
   // A lot whose shape cannot be measured (its type no longer allowed in any zone here) stays as it was, and is counted.
   const gone = own.filter((l) => !lots.some((x) => x.number === l.number)); if (gone.length) { missed.set('type', { ruleId: 'type', title: 'A type of home the rules here allow', lots: gone.length }); lots.push(...gone); }

@@ -20,6 +20,7 @@ import { defaultPresetIds } from '../docmodel.ts';
 import { worldToScreen } from '../draw.ts';
 import { cardRect } from '../drawGrading.ts';
 import { DEFAULTS } from '../defaults.ts';
+import { deepLot } from '../planEvaluation.ts';
 import { className, loadCombined, loadTown, roadClasses, townOf } from '../rulesets.ts';
 import { planParks } from '../parksPlan.ts';
 import { routeStreets, sectionFor, streetChecks } from '../streetModel.ts';
@@ -98,6 +99,7 @@ export function SelectionCard() {
   const placed = remnant?.planned ? fabric?.placed?.find((b) => b.id === remnant.planned) : undefined;
   const number = kind === 'remnant' ? planBlocks(fabric!, sub.roads?.remnants).find((b) => b.of === 'remnant' && b.at === selection.remnant)?.number : undefined;
   const work = kind === 'lot' ? fabric?.liveWork?.find((x) => x.lot === lot!.id) : undefined;
+  const deep = kind === 'lot' && lot ? deepLot(lot, useStore.getState().doc, (fabric?.designs ?? []).flatMap((d) => d.land)) : null;
   const house = kind === 'lot' && fabric ? housesOf(fabric.lots).houses.find((h) => h.lot === lot!.id) : undefined;
   const title = kind === 'spot' ? 'Spot elevation' : kind === 'lot' ? `Lot ${lot!.number}` : kind === 'massing' ? `Apartments ${massing!.id}` : kind === 'remnant' ? placed?.label ?? (undecided(remnant!) ? 'Undecided land' : 'Block') : kind === 'stall' ? 'Stall'
     : kind === 'street' ? streetLabel(doc.streets, street!.id) : kind === 'edge' ? `Edge ${selection.edge! + 1}` : block!.name;
@@ -116,6 +118,7 @@ export function SelectionCard() {
               <dt>Type</dt><dd>{lot!.typology === MAIN_ROW_ID ? 'Main street row' : lot!.typology}</dd>
               {work && <><dt>Live-work</dt><dd data-testid="card-work">{Math.round(work.floor)} m{'\u00b2'} work space</dd></>}
               <dt>Depth</dt><dd>{fmt(lot!.depth)} m</dd>
+              {deep && <><dt>Past the depth wanted</dt><dd data-testid="card-past">{Math.round(deep.past).toLocaleString('en-CA')} m{'\u00b2'}{deep.chosen ? ', as you chose' : deep.room ? `, the area of ${deep.room} more ${deep.room === 1 ? 'lot' : 'lots'} of this type` : ''}</dd></>}
               {lot!.status !== 'action' && <><dt>House</dt><dd data-testid="card-house">{house ? `${house.width.toFixed(1)} x ${house.depth.toFixed(1)} m` : 'No plan fits'}</dd></>}
               <dt>Units</dt><dd>{lot!.units}</dd>
               <dt>Status</dt><dd>{lot!.status === 'pass' ? 'Plain (passes)' : lot!.accepted ? 'Accepted as it is' : toFix(lot!) ? 'Red (to fix)' : 'Cross-hatch (relief)'}</dd>

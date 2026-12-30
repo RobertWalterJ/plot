@@ -137,11 +137,12 @@ export function runChecks(c: CheckContext): CheckResult {
       const ffe = Number.isNaN(zWallF) ? g.ffe : zWallF + (g.ffe! - g.padGround!);
       const floor = ffe! - (g.ffe! - g.basementFloor);
       if (g.basementBasis === 'road-centreline') {
-        const cl = g.minBasementFloor + (rb.value('grading.basement.floor.belowRoadCentreline.max') ?? 0);
-        push(rb.test('grading.basement.floor.belowRoadCentreline.max', cl - floor, `${ref}:basement`));
+        // With no such rule in force there is nothing to test: a missing allowance is not one of zero.
+        const below = rb.value('grading.basement.floor.belowRoadCentreline.max');
+        if (below !== null) push(rb.test('grading.basement.floor.belowRoadCentreline.max', g.minBasementFloor + below - floor, `${ref}:basement`));
       } else if (g.basementBasis === 'hgl') {
-        const freeboard = rb.value('grading.basement.floor.freeboardToHgl.min') ?? 0;
-        push(rb.test('grading.basement.floor.freeboardToHgl.min', floor - (g.minBasementFloor - freeboard), `${ref}:basement`));
+        const freeboard = rb.value('grading.basement.floor.freeboardToHgl.min');
+        if (freeboard !== null) push(rb.test('grading.basement.floor.freeboardToHgl.min', floor - (g.minBasementFloor - freeboard), `${ref}:basement`));
       }
     }
   }

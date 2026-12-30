@@ -2412,7 +2412,9 @@ try {
       if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/redesign.png` });
       await pg.getByTestId('menu-btn').click(); await pg.getByTestId('project-save').click({ trial: true, timeout: 5000 }); await pg.getByTestId('menu-btn').click(); check(true, 'the menu opens over a card');
       const shown = Number((await pg.getByTestId('redesign-table').locator('tr', { hasText: /^Lots/ }).locator('td').nth(2).innerText()).replace(/\D/g, '')), had = Number((await pg.getByTestId('redesign-table').locator('tr', { hasText: /^Lots/ }).locator('td').nth(1).innerText()).replace(/\D/g, ''));
-      await pg.getByTestId('redesign-use').click(); await settled(); const now = await lots(); check(now - was === shown - had, `the plan has the lots that were looked at, and no other changed (${had} in the block, then ${shown})`); check(now > was && (await saved()).streets.length === 4, `the layout is taken up (${was} lots, then ${now})`);
+      // Taking it up is worked out off the page, so it is the choice itself that is waited for, not half a second.
+      const taken = () => pg.waitForFunction(() => JSON.parse(localStorage.getItem('plot:project')).doc.designs?.length === 1, null, { timeout: 60000 });
+      await pg.getByTestId('redesign-use').click(); await taken(); await settled(); const now = await lots(); check(now - was === shown - had, `the plan has the lots that were looked at, and no other changed (${had} in the block, then ${shown})`); check(now > was && (await saved()).streets.length === 4, `the layout is taken up (${was} lots, then ${now})`);
       if (process.env.E2E_SHOT_DIR) await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/redesign-used.png` });
       await pg.keyboard.press('Control+z'); await settled(); check((await lots()) === was && (await saved()).streets.length === 3, 'one undo takes it back'); const r = Date.now(); await pg.keyboard.press('Control+Shift+z'); await settled(); check((await lots()) === now, `and one redo brings it again (${((Date.now() - r) / 1000).toFixed(1)} s)`);
       // SPEC 26.9: an edit elsewhere leaves the chosen layout; one that reaches it says so, and undo brings it back.
@@ -2427,6 +2429,14 @@ try {
       check(/Lots: [1-9]\d* the same/.test(words) && /new|new outline/.test(words), `two versions say what changed (${words})`);
       if (process.env.E2E_SHOT_DIR) { await told.scrollIntoViewIfNeeded(); await pg.screenshot({ path: `${process.env.E2E_SHOT_DIR}/versions.png` }); }
       await pg.getByTestId('scenario-load').nth(0).click(); await settled(); check((await lots()) === now && (await saved()).streets.length === 4, `a version opens as it was saved (${now} lots)`);
+      // With the finished plan gone, as when a browser clears it, the lots come from the project.
+      await pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('plot:project')); delete p.results; sessionStorage.setItem('e2e-next', JSON.stringify(p)); });
+      await pg.reload(); await pg.waitForSelector('[data-testid="canvas"] canvas'); await settled(); await pg.getByTestId('step-4').click(); check((await lots()) === now && (await pg.getByTestId('stale-design').count()) === 0, `with no finished plan saved, the chosen layout opens as it was (${now} lots)`);
+      // Another depth limit: the lots stay, and what they miss would be listed.
+      const wasRules = (await saved()).designs[0].rules; await pg.evaluate(() => { const p = JSON.parse(localStorage.getItem('plot:project')); delete p.results; p.doc.maxLotDepth = 40; sessionStorage.setItem('e2e-next', JSON.stringify(p)); });
+      await pg.reload(); await pg.waitForSelector('[data-testid="canvas"] canvas'); await settled(); await pg.getByTestId('step-4').click(); const look = pg.getByTestId('design-rules'); await look.waitFor({ timeout: 20000 });
+      check((await saved()).designs[0].rules === wasRules && (await look.count()) === 1, `a changed rule keeps the chosen layout and asks (${(await look.innerText()).replace(/\s+/g, ' ')})`);
+      await pg.getByTestId('design-keep').click(); await settled(); check((await look.count()) === 0 && (await saved()).designs.length === 1, 'and keeping it settles the question');
       // The area keeps the mix of homes shown, and the person can give it back.
       await pg.getByTestId('step-3').click(); const free = pg.getByTestId('release-area-mixes'); check((await free.count()) === 1 && (await saved()).areaMixes.length > 0, 'the redesigned area says it keeps its own mix');
       await free.click(); await settled(); check((await free.count()) === 0 && (await saved()).areaMixes.length === 0, 'the area goes back to the site mix'); await pg.getByTestId('step-4').click(); check((await pg.getByTestId('stale-design').count()) === 1 && /asked for on this land/.test(await pg.getByTestId('stale-design').innerText()), 'and the layout that was chosen there is named, not dropped'); await pg.getByTestId('step-3').click(); await pg.keyboard.press('Control+z'); await settled(); check((await saved()).areaMixes.length > 0, 'and one undo keeps it');

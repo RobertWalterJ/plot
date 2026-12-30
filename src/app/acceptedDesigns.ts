@@ -133,3 +133,10 @@ export function keptNow(doc: Doc, id: string, shown: readonly KeptDesign[] = [])
   const on = shown.find((s) => s.id === id);
   return doc.designs.map((d) => (d.id !== id ? d : { ...d, rules: rulesMark(doc), asked: askedMark(doc, d.land), ...(on?.again && d.record ? { record: { ...recordOf(doc, on.land, on.laid), types: d.record.types } } : {}) }));
 }
+
+/** The rules the lots given are short of, each once, with how many lots. What the by-law leaves open is not one of them. */
+export function missedBy(lots: readonly Pick<FabricResult['lots'][number], 'violations'>[]): Missed[] {
+  const by = new Map<string, Missed>();
+  for (const l of lots) for (const [ruleId, title] of new Map(l.violations.filter((v) => !v.unconfirmed).map((v) => [v.ruleId, v.title]))) { const m = by.get(ruleId) ?? { ruleId, title, lots: 0 }; m.lots++; by.set(ruleId, m); }
+  return [...by.values()].sort((a, b) => b.lots - a.lots || (a.ruleId < b.ruleId ? -1 : 1));
+}

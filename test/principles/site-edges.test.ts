@@ -101,6 +101,16 @@ describe('the same land with each choice', () => {
     for (const l of face.f.lanes) for (const p of [l.centreline[0]!, l.centreline[l.centreline.length - 1]!]) expect(onOuter(p)).toBe(false);
     for (const x of [back, street]) expect(x.f.lots.some((l) => l.lines.some((s) => s.role === 'front' && onOuter(pt((s.a.x + s.b.x) / 2, (s.a.y + s.b.y) / 2))))).toBe(false);
   });
+  // Without the rule 5 homes here front the road outside with nowhere to keep a car.
+  it('leaves the land undecided, with the reason, where such a home has no lane', () => {
+    const given = face.f.remnants.filter((q) => /^Fronts only the road outside, with no rear lane/.test(q.reason));
+    expect(given.length).toBeGreaterThan(0);
+    for (const q of given) expect(q.use).toBeUndefined();
+    for (const x of [back, street]) expect(x.f.remnants.some((q) => /no rear lane behind it/.test(q.reason))).toBe(false);
+    // Lots keep one run of numbers, and their findings point at them.
+    expect(face.f.lots.map((l) => l.number)).toEqual(face.f.lots.map((_, i) => i + 1));
+    for (const l of face.f.lots) for (const v of l.violations) expect(v.geometryRef).toContain(l.id);
+  });
   it('lists the new openings on the road outside, and has none in the other two', () => {
     expect(face.r.notes.join(' ')).toMatch(/streets? meets? the road outside.*road authority/);
     for (const x of [back, street]) expect(x.r.notes.join(' ')).not.toMatch(/road authority/);

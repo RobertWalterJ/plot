@@ -91,7 +91,7 @@ export function alternative(doc: Doc, id: string): Alternative | { aim: Aim; not
 const MAIN_REACH = 36;
 
 /** Measures that say two plans are the same to a planner, and how near they are then (share). */
-const TELLING: readonly string[] = ['homes in total', 'lots', 'unresolved land (m2)', 'street length (m)', 'land in lanes and walkways (m2)', 'attached homes to a park, shops or main street (m)', 'driveways on main streets'], SAME = 0.02;
+const TELLING: readonly string[] = ['homes in total', 'lots', 'unresolved land (m2)', 'street length (m)', 'land in public rear lanes (m2)', 'land in public walkways (m2)', 'attached homes to a park, shops or main street (m)', 'driveways on main streets'], SAME = 0.02;
 /** The figure each aim is judged on, and which way it has to go. */
 const TEST: Record<string, { measure: string; better: 'more' | 'less'; what: string; unit: string; digits: number }> = {
   near: { measure: 'attached homes to a park, shops or main street (m)', better: 'less', what: 'Attached homes are, on average, this far from a park, shops or main street', unit: ' m', digits: 0 },

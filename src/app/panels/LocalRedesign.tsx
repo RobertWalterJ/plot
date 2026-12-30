@@ -22,7 +22,7 @@ const ROWS: [string, (f: LocalFigures) => string][] = [
   ['Lots', (f) => n0(f.lots)], ['Meet the rules, and a house plan fits', (f) => n0(f.sound)], ['Short of a rule', (f) => n0(f.relief)], ['No house plan found yet', (f) => n0(f.poor)],
   ['Homes on lots', (f) => n0(f.homes - f.developmentHomes)], ['Homes drawn in the development block', (f) => (f.development ? n0(f.developmentHomes) : '0')],
   ['Homes its area would usually take, an estimate', (f) => n0(f.developmentUsual)], ['Its land under buildings (m\u00b2)', (f) => n0(f.buildings)], ['Its shared open space, as the homes need (m\u00b2)', (f) => n0(f.common)], ['Its land with nothing planned on it (m\u00b2)', (f) => n0(f.unplanned)],
-  ['Homes with a garage on a lane', (f) => n0(f.laneHomes)], ['Land in lots (m\u00b2)', (f) => n0(f.inLots)], ['Development block (m\u00b2)', (f) => n0(f.development)], ['Lanes and walkways (m\u00b2)', (f) => n0(f.lanes)], ['Driveways on main streets', (f) => n0(f.driveways)], ['New street land (m\u00b2)', (f) => n0(f.street)], ['Street length (m)', (f) => n0(f.length)],
+  ['Homes with a garage on a public rear lane', (f) => n0(f.laneHomes)], ['Homes with a garage on a lane of the block itself', (f) => n0(f.ownLaneHomes)], ['Land in lots (m\u00b2)', (f) => n0(f.inLots)], ['Development block (m\u00b2)', (f) => n0(f.development)], ['Lanes and walkways (m\u00b2)', (f) => n0(f.lanes)], ['Driveways on main streets', (f) => n0(f.driveways)], ['New street land (m\u00b2)', (f) => n0(f.street)], ['Street length (m)', (f) => n0(f.length)],
 ];
 
 const STATE: Record<string, string> = { fixed: 'fixed', preferred: 'preferred', open: 'can move', unknown: 'to be settled', kept: 'kept' };

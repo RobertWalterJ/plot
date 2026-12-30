@@ -14,6 +14,7 @@ import { downloadBytes } from './download.ts';
 import { gisFile, type GisKind } from './exportGis.ts';
 import { buildExport, exportFile, type ExportKind, type ExportSource } from './exportPlan.ts';
 import { otherBlocks } from './landAccount.ts';
+import { evaluatePlan, openMatters } from './planEvaluation.ts';
 import { formalSheet, sheetFile } from './sheetViews.ts';
 import { useStore, type GenState, type SubState } from './store.ts';
 import { ignoredSheetNotes } from '../survey/checks.ts';
@@ -32,9 +33,11 @@ export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric
     if (!roads || !fabric) return null;
     const rules = (() => { try { return loadCombined(defaultPresetIds(doc)); } catch { return null; } })();
     const taken = rules ? assumptionNotes(assumptionsOf(doc, rules), { roads, doc, rules, undecided: undecidedHomes(fabric) }) : [];
-    taken.push(...keptNote(keptReport(doc, null)));
+    // The sheet and the lot table say what the statistics say (SPEC 26.16).
+    const read = evaluatePlan(doc, roads, fabric), past = new Map(read.deep.lots.map((l) => [l.id, l.past]));
+    taken.push(...keptNote(keptReport(doc, null)), ...openMatters(read));
     return {
-      mode: 'subdivision', site: polygon(doc.boundary), roads, fabric, others: otherBlocks(doc),
+      mode: 'subdivision', site: polygon(doc.boundary), roads, fabric, others: otherBlocks(doc), past,
       typologyLabels: Object.fromEntries(planTypes(doc).map((t) => [t.id, t.label ?? t.id])), streetNames: streetNames(doc.streets), ...surveyNotes, phasing: phasingOf(doc, taken),
     };
   }

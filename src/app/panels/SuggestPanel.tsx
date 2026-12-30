@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { UNDECIDED, type Measures } from '../../core/scenarios.ts';
 import type { GradingRun } from '../gradeRun.ts';
 import { gradingRules } from '../gradeRun.ts';
-import { measuresOf, STREET_LENGTH, UNRESOLVED } from '../measures.ts';
+import { IDLE, measuresOf, STREET_LENGTH, UNRESOLVED } from '../measures.ts';
 import type { EdgeFinding } from '../blockEdge.ts';
 import { createRunner } from '../runner.ts';
 import { gradeLimit } from '../siteGround.ts';
@@ -12,7 +12,7 @@ import { useUi } from '../uiStore.ts';
 import { safeRules } from '../why.ts';
 
 const n0 = (v: number) => Math.round(v).toLocaleString('en-CA');
-const SHOWN: readonly [string, string][] = [['lots', 'Lots'], ['homes in total', 'Homes in total'], [UNRESOLVED, 'Unresolved land (m\u00b2)'], [UNDECIDED, 'Blocks to decide'], [STREET_LENGTH, 'Street length (m)'], ['lots needing relief', 'Lots needing relief']];
+const SHOWN: readonly [string, string][] = [['lots', 'Lots'], ['homes in total', 'Homes in total'], [UNRESOLVED, 'Unresolved land (m\u00b2)'], [IDLE, 'In lots, past the depth wanted (m\u00b2)'], [UNDECIDED, 'Blocks to decide'], [STREET_LENGTH, 'Street length (m)'], ['lots needing relief', 'Lots needing relief']];
 
 /** What the plan would be with a suggestion taken up, worked out in the background before the person decides. */
 function Effect({ s }: { s: Suggestion }) {

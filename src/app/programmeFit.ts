@@ -27,7 +27,7 @@ const STILL = 0.01;
 export const needOf = (doc: Pick<Doc, 'principles'>, what: 'need' | 'mainDrives'): Need => doc.principles.lanes[what] ?? (what === 'need' ? 'prefer' : 'open');
 
 /** What an arrangement holds, for the items read from counts: homes, those with their garage on a lane, and driveways on streets above a local one. */
-export interface FitCounts { homes: number; laneHomes: number; driveways: number; walkways: number }
+export interface FitCounts { homes: number; laneHomes: number; /** On a lane of a development block's own, which is private. */ ownLaneHomes: number; driveways: number; walkways: number }
 
 /** The same, for something required outright: every home on a lane, no driveway on a main street. */
 const firmly = (f: Fit, met: boolean): Fit => (f.firm === 'must' ? { ...f, away: !met, said: met ? f.said : `${f.said} The requirement is not met.` } : f);
@@ -44,7 +44,11 @@ export interface FitInput {
 }
 export function programmeFit(q: FitInput): Fit[] {
   const { now, then } = q.counts, out: Fit[] = [], lanes = q.doc.principles.lanes, on = (p: Polygon) => { const c = labelPoint(p); return q.land.some((l) => pointInPolygon(c, l)); };
-  if (lanes.on && (now.homes || then.homes)) out.push(firmly(item('lanes', needOf(q.doc, 'need'), 'Homes with their garage on a lane', `${now.laneHomes} of ${now.homes} (${pct(now.laneHomes, now.homes)}) now, ${then.laneHomes} of ${then.homes} (${pct(then.laneHomes, then.homes)}) with it.`, now.homes ? now.laneHomes / now.homes : 0, then.homes ? then.laneHomes / then.homes : 0, true), then.laneHomes >= then.homes - STILL));
+  if (lanes.on && (now.homes || then.homes)) {
+    // Either lane keeps the garage off the street, which is what is asked for. Which kind it is stays in view: a private lane is not a public one.
+    const all = (c: FitCounts) => c.laneHomes + c.ownLaneHomes, kinds = (c: FitCounts) => (c.ownLaneHomes ? `, ${c.ownLaneHomes} of them on a private lane` : '');
+    out.push(firmly(item('lanes', needOf(q.doc, 'need'), 'Homes with their garage on a lane', `${all(now)} of ${now.homes} (${pct(all(now), now.homes)}${kinds(now)}) now, ${all(then)} of ${then.homes} (${pct(all(then), then.homes)}${kinds(then)}) with it.`, now.homes ? all(now) / now.homes : 0, then.homes ? all(then) / then.homes : 0, true), all(then) >= then.homes - STILL));
+  }
   if (now.driveways || then.driveways) out.push(firmly(item('drives', needOf(q.doc, 'mainDrives'), 'Driveways on main streets', `${now.driveways} now, ${then.driveways} with it.`, now.driveways, then.driveways, false), !then.driveways));
   if (q.doc.principles.midblock.on && (now.walkways || then.walkways)) out.push(item('walks', 'prefer', 'Walkways through the block', `${now.walkways} now, ${then.walkways} with it.`, now.walkways, then.walkways, true));
   // What the person asked for round each block, read on both plans the same way.

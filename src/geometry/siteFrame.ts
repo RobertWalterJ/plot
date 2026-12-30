@@ -50,7 +50,9 @@ const place = (f: SiteFrame) => {
  * the same from both ends or both sides. Null for a ring that is no site.
  */
 export function siteFrame(ring: readonly Pt[], marks: readonly Pt[] = []): SiteFrame | null {
-  const site = corners(ring);
+  // Worked out from a corner of the site: at map coordinates, millions of metres from their origin, a middle or an area loses the digits a tie turns on.
+  const from = ring[0]; if (!from) return null;
+  const near = (p: Pt) => ({ x: p.x - from.x, y: p.y - from.y }), site = corners(ring.map(near));
   if (site.length < 3 || Math.abs(signedArea(site)) < GRID) return null;
   // The tightest rectangle round a shape has a side along one of its sides or along a chord between two of its corners that all the rest lie on one side of.
   const dirs: { x: number; y: number }[] = [];
@@ -61,7 +63,7 @@ export function siteFrame(ring: readonly Pt[], marks: readonly Pt[] = []): SiteF
   }
   const boxes = dirs.map((u) => { const b = bounds(site.map((p) => ({ x: p.x * u.x + p.y * u.y, y: p.y * u.x - p.x * u.y }))), w = b.maxX - b.minX, h = b.maxY - b.minY; return { u, w, h, area: w * h }; });
   const least = Math.min(...boxes.map((b) => b.area)), size = Math.sqrt(least);
-  const mid = centroid(site), first = marks.filter((m) => Number.isFinite(m.x) && Number.isFinite(m.y));
+  const mid = centroid(site), first = marks.filter((m) => Number.isFinite(m.x) && Number.isFinite(m.y)).map(near);
   // Places in order, so it does not matter which was named first.
   const listed = (l: number[][]) => [...l].sort((x, y) => (Math.abs(x[0]! - y[0]!) > FLAT ? x[0]! - y[0]! : x[1]! - y[1]!)).flat();
   type Way = { u: Pt; v: Pt; key: number[] };
@@ -80,7 +82,7 @@ export function siteFrame(ring: readonly Pt[], marks: readonly Pt[] = []): SiteF
   for (let k = 0; left.length > 1 && k < left[0]!.key.length; k++) { const low = Math.min(...left.map((w) => w.key[k]!)); left = left.filter((w) => w.key[k]! <= low + SAME); }
   // What is level in everything is the same problem from either end. The one nearest to how it is drawn is as good as any.
   const { u, v } = left.reduce((a, b) => (b.u.x + b.v.y > a.u.x + a.v.y + SAME ? b : a));
-  const b = bounds(site.map((p) => ({ x: p.x * u.x + p.y * u.y, y: p.x * v.x + p.y * v.y }))), at = { x: b.minX * u.x + b.minY * v.x, y: b.minX * u.y + b.minY * v.y };
+  const b = bounds(site.map((p) => ({ x: p.x * u.x + p.y * u.y, y: p.x * v.x + p.y * v.y }))), at = { x: from.x + b.minX * u.x + b.minY * v.x, y: from.y + b.minX * u.y + b.minY * v.y };
   const clean = (p: Pt) => ({ x: p.x === 0 ? 0 : p.x, y: p.y === 0 ? 0 : p.y });
   return { at: clean(at), along: clean({ x: at.x + REACH * u.x, y: at.y + REACH * u.y }), across: clean({ x: at.x + REACH * v.x, y: at.y + REACH * v.y }) };
 }

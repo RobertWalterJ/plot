@@ -9,13 +9,13 @@ import { destinations, farFrom } from './alternatives.ts';
 import { loadCombined } from './rulesets.ts';
 import { streetWidth } from './streetWidths.ts';
 import { defaultPresetIds, type Doc } from './docmodel.ts';
-import { landAccount, landPlanOf } from './landAccount.ts';
+import { evaluatePlan } from './planEvaluation.ts';
 import type { FabricResult } from './subdivide.ts';
 import { undecidedHomes, yieldFromLayout } from './yieldRun.ts';
 
-export const UNRESOLVED = 'unresolved land (m2)', STREET_LENGTH = 'street length (m)', NEAR_PARK = 'homes within the walk of a park (%)';
+export const UNRESOLVED = 'unresolved land (m2)', HELD = 'land held for later (m2)', UNPLANNED = 'open land in development blocks, not planned (m2)', IDLE = 'land in lots past the depth wanted (m2)', NO_HOUSE = 'lots no house plan fits', NO_PLAN = 'development blocks with no building arrangement', STREET_LENGTH = 'street length (m)', NEAR_PARK = 'homes within the walk of a park (%)';
 
-export const WAYS = 'land in lanes and walkways (m2)', DRIVEWAYS = 'driveways on main streets', NEAR_HOMES = 'attached homes to a park, shops or main street (m)', KINDS = 'kinds of home in a block, on average', WALKWAYS = 'walkways between lots', TOTAL = 'homes in total';
+export const WAYS = 'land in public rear lanes (m2)', WALK_LAND = 'land in public walkways (m2)', LANE_HOMES = 'homes with a garage on a public rear lane', OWN_LANE_HOMES = 'homes with a garage on a private lane', DRIVEWAYS = 'driveways on main streets', NEAR_HOMES = 'attached homes to a park, shops or main street (m)', KINDS = 'kinds of home in a block, on average', WALKWAYS = 'walkways between lots', TOTAL = 'homes in total';
 /** A lot fronts a street this near its right-of-way (m). */
 const FRONTS = 1;
 /** Lots with their driveway on a street above a local one: no rear lane, and a front on it. Null where the plan has no such street. */
@@ -35,7 +35,6 @@ function waysOf(doc: Doc, fabric: FabricResult): Measures {
   const homes = fabric.lots.filter((l) => l.kind !== 'detached').map((l) => ({ units: l.units, far: farFrom(centroid(l.polygon.outer), to) })), units = homes.reduce((s, h) => s + h.units, 0);
   const kinds = new Map<string, Set<string>>(); for (const l of fabric.lots) kinds.set(l.blockId, (kinds.get(l.blockId) ?? new Set<string>()).add(l.typology));
   return {
-    [WAYS]: landAccount(fabric).ways,
     [KINDS]: kinds.size ? [...kinds.values()].reduce((s, k) => s + k.size, 0) / kinds.size : 0,
     [WALKWAYS]: fabric.walkways.length,
     ...(front !== null ? { [DRIVEWAYS]: front } : {}),
@@ -45,7 +44,7 @@ function waysOf(doc: Doc, fabric: FabricResult): Measures {
 
 /** Measures of one plan. One that cannot be worked out is left out, so it shows as not known and never as none. */
 export function measuresOf(doc: Doc, roads: RoadResult, fabric: FabricResult): Measures {
-  const y = yieldFromLayout(doc, roads, fabric), park = shareNearPark(doc, fabric);
+  const e = evaluatePlan(doc, roads, fabric), y = yieldFromLayout(doc, roads, fabric), park = shareNearPark(doc, fabric);
   const yv = (key: string, label: string): Measures => { const v = y?.byKey[key]?.value; return v === null || v === undefined || !Number.isFinite(v) ? {} : { [label]: v }; };
   return {
     ...lotMeasures(fabric),
@@ -58,7 +57,8 @@ export function measuresOf(doc: Doc, roads: RoadResult, fabric: FabricResult): M
     ...yv('peopleAndJobs.perGrossHa', 'people and jobs per gross ha'),
     ...yv('parkland.requiredLandM2', 'parkland to convey (m2)'),
     'apartment units': fabric.principles?.apartmentUnits ?? 0,
-    [UNRESOLVED]: landAccount(landPlanOf(doc, roads, fabric)).unresolved,
+    [UNRESOLVED]: e.undecided.open, [HELD]: e.undecided.held, [UNPLANNED]: e.undecided.unplanned, [IDLE]: e.deep.idle, [NO_HOUSE]: e.buildings.lots, [NO_PLAN]: e.buildings.blocks.length,
+    [WAYS]: e.access.publicLanes, [WALK_LAND]: e.access.walkwayLand, [LANE_HOMES]: e.access.publicLaneHomes, [OWN_LANE_HOMES]: e.access.privateLaneHomes,
     [STREET_LENGTH]: roads.metrics.roadLength,
     ...(park === null ? {} : { [NEAR_PARK]: park * 100 }),
     ...waysOf(doc, fabric),
@@ -74,4 +74,4 @@ type Of = { id: string; savedAt: string | number; measures?: Measures };
 const keyOf = (s: Of) => `${s.id}@${s.savedAt}`;
 export const rememberMeasures = (s: Of, m: Measures, notes: readonly string[] = []): void => { known.set(keyOf(s), m); said.set(keyOf(s), notes); };
 export const notesKnown = (s: Of): readonly string[] => said.get(keyOf(s)) ?? [];
-export const measuresKnown = (s: Of): Measures | undefined => (s.measures && KINDS in s.measures ? s.measures : known.get(keyOf(s)));
+export const measuresKnown = (s: Of): Measures | undefined => (s.measures && IDLE in s.measures ? s.measures : known.get(keyOf(s)));

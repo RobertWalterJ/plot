@@ -9,8 +9,7 @@ import { filletPolyline } from '../geometry/alignment.ts';
 import { isLine } from '../geometry/width.ts';
 import { undecided } from '../generators/lots/hand.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
-import { landOf, landOfTown, type BlockUseOfLand } from '../principles/blockWings.ts';
-import { townhouseParams } from '../principles/townhouseBlock.ts';
+import type { BlockUseOfLand } from '../principles/blockWings.ts';
 import { streetShifts, strip } from '../principles/streetShift.ts';
 import { streetLabel } from './streetFaults.ts';
 import { crossSections, developmentPlans, rowPlans, sectionText, type CompositionInput } from '../principles/blockComposition.ts';
@@ -26,6 +25,7 @@ import { BLOCK_FIT, blockFits, fills, staysPut, type BlockFitInput } from '../pr
 import { DEFAULTS } from './defaults.ts';
 import { askedMark, laidOf, plain, recordOf, rulesMark, type AcceptedDesign, type Laid } from './acceptedDesigns.ts';
 import { boundsOverlap, compose, inside, SAME } from './heldDesigns.ts';
+import { evaluatePlan, usesOf } from './planEvaluation.ts';
 import { against, departs, programmeFit, type Fit, type FitCounts } from './programmeFit.ts';
 import { defaultPresetIds, heldMixes, syncBlocks, type AreaMix, type Doc, type Street } from './docmodel.ts';
 import { LANE_CLASSES, loadCombined, roadClasses } from './rulesets.ts';
@@ -37,11 +37,11 @@ import { gapsFilled, worsened, wrongsOf } from '../geometry/landCheck.ts';
 import { blockJobsOf, computeFabric, layoutRequest, type FabricResult, type PlacedBrief } from './subdivide.ts';
 
 /** What stands on the land looked at, before or after. */
-export interface LocalFigures { lots: number; homes: number; /** m2, over the land compared and in the gap itself. */ undecided: number; gap: number; street: number; /** Street length (m). */ length: number; /** Lots short of a rule, and lots no house plan fits. */ relief: number; poor: number; /** Lots that meet every rule and have a house plan that fits. */ sound: number; /** Lots with a driveway on a street above a local one. */ driveways: number;
+export interface LocalFigures { lots: number; homes: number; /** m2, over the land compared and in the gap itself. */ undecided: number; gap: number; /** Held for a later decision (m2). */ held: number; street: number; /** Street length (m). */ length: number; /** Lots short of a rule, and lots no house plan fits. */ relief: number; poor: number; /** Lots that meet every rule and have a house plan that fits. */ sound: number; /** Lots with a driveway on a street above a local one. */ driveways: number;
   /** The rest of the account of the land (m2): in lots, in lanes and walkways, and in a development block, with the homes its layout fits. */ inLots: number; lanes: number; development: number; developmentHomes: number; /** Homes land of that size usually takes in that form: an estimate from its area, not a design. */ developmentUsual: number;
   /** Inside development blocks (m2): under buildings, shared open space up to what the homes need, and open land no building or lane is beside. */ buildings: number; common: number; unplanned: number;
   /** The block that adapts, as drawn on the plan (m2). */ block: number;
-  /** Homes with their garage on a rear or private lane, and walkways. */ laneHomes: number; walkways: number;
+  /** Homes with their garage on a public rear lane, and on a lane of the development block's own. Public walkways. */ laneHomes: number; ownLaneHomes: number; walkways: number;
   /** Land in lots past the depth the plan asks for (m2): it is in a lot, and it is not used. */ deep: number }
 export type LocalKind = LocalStreetKind | 'homes' | 'rows' | 'lanes' | 'development' | 'shift' | 'adapt';
 export interface LocalOption {
@@ -89,25 +89,20 @@ function piecesOf({ roads, request }: ReturnType<typeof layoutRequest>) {
 /** Where the land with no use is, in words. */
 const useless = (f: LocalFigures, m: (v: number) => string): string => [f.undecided >= SAME && `${m(f.undecided)} undecided`, f.deep >= SAME && `${m(f.deep)} in lots past the depth wanted`, f.unplanned >= SAME && `${m(f.unplanned)} in the development block with nothing planned on it`].filter(Boolean).join(', ') || 'all of it is in use';
 const sumOf = (u: readonly BlockUseOfLand[], k: 'buildings' | 'common' | 'unplanned') => u.reduce((n, x) => n + x[k], 0);
-/** What the land of a laid-out development block is for. A block with no layout has none of it planned. */
-function usesOf(b: PlacedBrief): BlockUseOfLand[] {
-  const p = townhouseParams(), reach = { yard: p['setback.rear'], strip: p.strip };
-  if (b.town) return [landOfTown(b.polygon, b.town, p)];
-  return b.use === 'park' || b.use === 'stormwater' ? [] : [landOf(b.polygon, { bodies: (b.flats?.buildings ?? []).map((x) => x.polygon), paved: b.flats?.parking ?? [], walks: b.flats?.walkways ?? [], green: b.flats?.yard ?? [], needs: b.flats?.amenity?.need.aim.outdoor ?? 0 }, reach)];
-}
-
 /** Homes a development block's own layout draws. With no layout Plot estimates homes from the size of a block: that is not a design, and counts as none here. */
 const drawn = (b: PlacedBrief): number => (b.town || b.flats ? b.homes : 0);
-function figures(doc: Doc, f: Pick<FabricResult, 'lots' | 'remnants' | 'lanes' | 'walkways' | 'placed'>, roads: RoadResult, land: readonly Polygon[], gap: Polygon, most: number, made: readonly string[] = []): LocalFigures {
+function figures(doc: Doc, f: Pick<FabricResult, 'lots' | 'remnants' | 'lanes' | 'walkways' | 'placed'>, roads: RoadResult, land: readonly Polygon[], gap: Polygon, made: readonly string[] = []): LocalFigures {
+  // The one reading of a plan (planEvaluation.ts), over the land compared.
+  const e = evaluatePlan(doc, roads, f, land, made);
   const lots = f.lots.filter((l) => inside(l.polygon, land) > l.area / 2), uses = (f.placed ?? []).filter((b) => made.includes(b.id)).flatMap((b) => usesOf(b)), blocks = (f.placed ?? []).filter((b) => made.includes(b.id)), developmentHomes = blocks.reduce((n, b) => n + drawn(b), 0);
   return {
     inLots: lots.reduce((s, l) => s + l.area, 0), lanes: [...f.lanes, ...f.walkways].flatMap((x) => x.polygon).reduce((s, p) => s + inside(p, land), 0), development: blocks.reduce((s, b) => s + inside(b.polygon, land), 0), developmentHomes, developmentUsual: blocks.reduce((s, b) => s + blockHomes(b.use, polygonArea(b.polygon)), 0),
-    deep: lots.reduce((s, l) => s + (l.depth > most ? (l.area * (l.depth - most)) / l.depth : 0), 0),
-    block: 0, lots: lots.length, homes: lots.reduce((n, l) => n + l.units, developmentHomes), undecided: f.remnants.filter(undecided).reduce((s, r) => s + inside(r.polygon, land), 0), gap: f.remnants.filter(undecided).reduce((s, r) => s + inside(r.polygon, [gap]), 0),
+    deep: e.deep.idle + e.deep.chosen,
+    block: 0, lots: lots.length, homes: lots.reduce((n, l) => n + l.units, developmentHomes), undecided: e.undecided.open, held: e.undecided.held, gap: f.remnants.filter(undecided).reduce((s, r) => s + inside(r.polygon, [gap]), 0),
     street: totalArea(intersection(roads.row, [...land])), length: roads.roads.reduce((s, r) => s + along(r.centreline, land), 0),
-    relief: lots.filter((l) => l.status !== 'pass').length, poor: lots.filter((l) => l.review).length, sound: lots.filter((l) => l.status === 'pass' && !l.review).length, driveways: (drivewaysOnMain(doc, lots) ?? 0) + blocks.reduce((n, b) => n + rowDrivesOnMain(doc, b.town?.rows ?? []), 0),
-    buildings: sumOf(uses, 'buildings'), common: sumOf(uses, 'common'), unplanned: sumOf(uses, 'unplanned'), walkways: f.walkways.filter((w) => w.polygon.some((p) => inside(p, land) > SAME)).length,
-    laneHomes: lots.reduce((n, l) => n + (l.lane ? l.units : 0), 0) + blocks.reduce((n, b) => n + (b.town?.rows ?? []).reduce((m, r) => m + r.homes - (r.drives ? r.homes / 2 : 0), 0), 0),
+    relief: e.rules.lots, poor: e.buildings.lots, sound: e.sound, driveways: (drivewaysOnMain(doc, lots) ?? 0) + blocks.reduce((n, b) => n + rowDrivesOnMain(doc, b.town?.rows ?? []), 0),
+    buildings: sumOf(uses, 'buildings'), common: sumOf(uses, 'common'), unplanned: sumOf(uses, 'unplanned'), walkways: e.access.walkways,
+    laneHomes: e.access.publicLaneHomes, ownLaneHomes: e.access.privateLaneHomes,
   };
 }
 /** Length of a line on the land, read every metre. */
@@ -303,7 +298,7 @@ export function tryLocal(doc: Doc, sub: Sub, piece: Trigger, t: LocalTry): Local
   if (crossed) return { title: t.title, why: `A street, or its corner where it meets another, would take land from the ${crossed.label.toLowerCase()}, which stays where it is.` };
   // The whole street block, with any other block the change reaches.
   const mine0 = (p: Polygon) => !!block && inside(p, [block]) > polygonArea(p) / 2, other = t.patch.streets ? changed(all, old) : [];
-  const moved = all.filter((p) => mine0(p) || other.includes(p)), was = [...unit, ...(t.patch.streets ? changed(old, all).filter((p) => !unit.includes(p)) : [])], adapts = t.adapts ? { id: t.adapts, land: polygon([...t.patch.planned!.find((b) => b.id === t.adapts)!.ring]), had: landOnPlan(sub, t.adapts), use: doc.planned.find((b) => b.id === t.adapts)!.use } : undefined, land = union([...was, ...moved, ...(adapts ? [adapts.land, ...adapts.had, ...intersection([polygon([...doc.planned.find((b) => b.id === t.adapts)!.ring])], [block ?? adapts.land])] : [])]), most = doc.maxLotDepth ?? DEFAULTS.maxLotDepth;
+  const moved = all.filter((p) => mine0(p) || other.includes(p)), was = [...unit, ...(t.patch.streets ? changed(old, all).filter((p) => !unit.includes(p)) : [])], adapts = t.adapts ? { id: t.adapts, land: polygon([...t.patch.planned!.find((b) => b.id === t.adapts)!.ring]), had: landOnPlan(sub, t.adapts), use: doc.planned.find((b) => b.id === t.adapts)!.use } : undefined, land = union([...was, ...moved, ...(adapts ? [adapts.land, ...adapts.had, ...intersection([polygon([...doc.planned.find((b) => b.id === t.adapts)!.ring])], [block ?? adapts.land])] : [])]);
   const pr = r.request.principles, touches = (p: Polygon) => land.some((b) => boundsOverlap(b, p, 1));
   // The types of home this land is asked for are what the whole plan still wants, given the lots that stay.
   const weigh = (l: FabricResult['lots'][number]) => (doc.lotMix.mixBasis === 'frontage' ? l.frontage : doc.lotMix.mixBasis === 'units' ? l.units : 1), here = sub.fabric.lots.filter((l) => inside(l.polygon, land) > l.area / 2), out = sub.fabric.lots.filter((l) => !here.includes(l));
@@ -320,25 +315,25 @@ export function tryLocal(doc: Doc, sub: Sub, piece: Trigger, t: LocalTry): Local
   const fabric = unclaimed(sub, t.made, computeFabric({ ...r.request, areaMixes, blocks, ...(pr ? { principles: { ...pr, ...(pr.reserved ? { reserved: beside } : {}) } } : {}) }), adapts);
   // A block with a layout of its own is read on both plans; a park, a pond or land held for later has none.
   const built = adapts && !['park', 'stormwater', 'school', 'civic', ...LATER_USES].includes(adapts.use) ? [adapts.id] : [];
-  const now = figures(doc, sub.fabric, sub.roads, land, gap, most, built), then = figures({ ...doc, ...t.patch }, fabric, r.roads, land, gap, most, [...built, ...(t.made ? [t.made] : [])]);
+  const now = figures(doc, sub.fabric, sub.roads, land, gap, built), then = figures({ ...doc, ...t.patch }, fabric, r.roads, land, gap, [...built, ...(t.made ? [t.made] : [])]);
   if (adapts) {
     const own = (f: Pick<FabricResult, 'remnants'>) => totalArea(landOnPlan({ fabric: f }, adapts.id)); now.block = own(sub.fabric); then.block = own(fabric);
     // The project keeps the outline the plan has, corners and all, so that every area of it is read from the one shape.
     const [as, more] = landOnPlan({ fabric }, adapts.id); if (as && !more && !as.holes.length) patch.planned = t.patch.planned!.map((b) => (b.id === adapts.id ? { ...b, ring: as.outer } : b));
-    // Land held for a later decision is no use found for it: a reserve that grows leaves as much undecided as before.
-    if (LATER_USES.includes(adapts.use)) then.undecided += Math.max(0, then.block - now.block);
   }
+  // Land held for a later decision is no use found for it: a reserve that grows leaves as much undecided as before.
+  then.undecided += Math.max(0, then.held - now.held);
   const m = (v: number) => `${Math.round(v).toLocaleString('en-CA')} m\u00b2`;
   const whole = typeof piece === 'number' ? area : Math.max(LEAST, unused(now)), better = typeof piece === 'string' && then.poor + then.relief < now.poor + now.relief && unused(then) <= unused(now) + LEAST;
   // The person says a block is to fill its street block: doing so is what was asked for, however little land it settles.
   const asked = !!adapts && !!doc.planned.find((b) => b.id === adapts.id)?.whole, idle = adapts && !asked && unused(now) - unused(then) < SAME && then.lots <= now.lots;
   const why = adapts ? (idle ? `It changes the block and finds no use for land that has none now (${useless(now, m)}).` : hollow(now, then) ? `${worse({ now, then })} more lots than now are short of a rule or have no house plan that fits.` : built.length && now.developmentHomes && !then.developmentHomes ? 'No arrangement of buildings was found for the block in this shape.' : null)
-    : typeof piece === 'number' && now.gap - then.gap < GAIN * area ? `${m(then.gap)} of this piece's ${m(now.gap)} would still have no use.` : !better && unused(now) - unused(then) < GAIN * whole ? `${m(unused(then))} of the whole block would still have no use (${useless(then, m)}), where ${m(unused(now))} has none now (${useless(now, m)}).`
+    : !better && unused(now) - unused(then) < GAIN * whole ? `${m(unused(then))} of the whole block would still have no use (${useless(then, m)}), where ${m(unused(now))} has none now (${useless(now, m)}).`
     : t.made && !then.developmentHomes ? 'No arrangement of buildings was found for a development block of this shape.'
     : hollow(now, then) ? `It adds ${then.lots - now.lots} lots, and ${worse({ now, then })} more than now are short of a rule or have no house plan that fits.` : null;
   if (why) return { title: t.title, why };
   // The whole plan with this block as it would be, for what is read over more than the block.
-  const off = (p: Polygon) => inside(p, land) <= polygonArea(p) / 2, count = (f: LocalFigures): FitCounts => ({ homes: f.homes, laneHomes: f.laneHomes, driveways: f.driveways, walkways: f.walkways }), made = (fabric.placed ?? []).find((b) => b.id === t.made);
+  const off = (p: Polygon) => inside(p, land) <= polygonArea(p) / 2, count = (f: LocalFigures): FitCounts => ({ homes: f.homes, laneHomes: f.laneHomes, ownLaneHomes: f.ownLaneHomes, driveways: f.driveways, walkways: f.walkways }), made = (fabric.placed ?? []).find((b) => b.id === t.made);
   const fit = programmeFit({ doc, next: { ...doc, ...t.patch }, roads: sub.roads, nextRoads: r.roads, fabric: sub.fabric, then: { lots: [...out, ...fabric.lots], lanes: [...sub.fabric.lanes.filter((l) => l.polygon.every(off)), ...fabric.lanes] }, land, counts: { now: count(now), then: count(then) }, designs: doc.designs, ...(made && !doc.brief.some((x) => x.use === made.use) ? { added: { label: BLOCK_LABELS[made.use as BlockUse], homes: then.developmentHomes } } : {}), ...(adapts && block ? { adapts: shapeFit(doc, sub, adapts, block, now.block, then.block) } : {}) });
   const kinds = (lots: readonly { typology: string }[]) => { const by = new Map<string, number>(); for (const l of lots) by.set(l.typology, (by.get(l.typology) ?? 0) + 1); return [...by].map(([typology, n]) => ({ typology, lots: n })).sort((a, b) => b.lots - a.lots); };
   return { kind: t.kind, title: t.title, change: adapts ? `Its area goes from ${m(now.block)} to ${m(then.block)}. ${t.change}` : t.change, now, then, patch, ...(adapts ? { adapts: adapts.id } : {}), over: totalArea(land), was: kinds(here), mix: kinds(fabric.lots), fit, land, laid: { lots: fabric.lots, remnants: fabric.remnants, lanes: fabric.lanes, walkways: fabric.walkways },

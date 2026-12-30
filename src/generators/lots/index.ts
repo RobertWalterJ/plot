@@ -19,6 +19,7 @@
  * Every planning dimension comes from the ruleset or from the design defaults ruleset
  * (rulesets/plot-design-defaults/lot-layout.json). Pure function.
  */
+import { reachOf } from './depth.ts';
 import {
   bounds, bufferLine, chordLength, closestOnSegment, despike, difference, halfPlane, signedArea, intersection, labelPoint, offset as offsetPolys, pointInPolygon, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
@@ -416,6 +417,7 @@ export const OPEN_SPACE_CANDIDATE = 'No use yet. It fronts a street, but Plot fo
 export const BEHIND_LOTS = 'Land behind the lots, along the edge of the lot block: it joins the open space block beside it.';
 export const PENDING = 'Still working: street land with room for a lot, not yet searched for one.';
 export const DEEP_REVIEW = 'Runs past the maximum depth to take land behind the lots beside it: check its shape and size.';
+export const LONG_REVIEW = 'Runs well past the maximum depth: the land at its back has no use of its own. Check whether a street, a lane or another use could reach it.';
 export const NO_HOUSE_REVIEW = 'No house plan fits inside its yards: change its lines, its type, or join it to a lot beside it.';
 export const JOINED_REVIEW = 'Took in street land beside it that no lot could be cut from, so no land is left over: check its shape and size.';
 export const PARKETTE = 'No use yet: the tip of a block where two streets converge, too narrow for a lot. It could be a parkette. Its streets meet at a point, so the lots beside it are through lots fenced along one street.';
@@ -3225,8 +3227,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         b.lot.lines = r.lines;
         if (r.keptClear) b.lot.keptClear = true;
         Object.assign(b.lot.requirements, r.extra);
-        if (!b.lot.review && b.lot.merged && Number.isFinite(maxDepth) && b.lot.polygon.outer.some((v) => distToRow(v, input.row) > maxDepth * (1 + ORPHAN_DEPTH_GRACE))) b.lot.review = DEEP_REVIEW;
-        if (!b.lot.review && b.lot.status !== 'action' && !takesHouse(b.lot)) b.lot.review = NO_HOUSE_REVIEW;
+        // The one that matters most first: a lot no house fits is not a lot that is only long, or that took in a corner of land.
+        if (b.lot.status !== 'action' && !takesHouse(b.lot)) b.lot.review = NO_HOUSE_REVIEW;
+        else if (!b.lot.review && Number.isFinite(maxDepth) && ((reachOf(b.lot) ?? 0) > maxDepth * (1 + ORPHAN_DEPTH_GRACE) || (b.lot.merged && b.lot.polygon.outer.some((v) => distToRow(v, input.row) > maxDepth * (1 + ORPHAN_DEPTH_GRACE))))) b.lot.review = b.lot.merged ? DEEP_REVIEW : LONG_REVIEW;
       }
     });
   }
