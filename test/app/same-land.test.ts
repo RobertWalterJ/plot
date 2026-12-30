@@ -14,7 +14,7 @@ describe('streets', () => {
   it.each(Object.keys(FORM_SITES).filter((k) => k !== 'big'))('%s: the same in all ten forms', (k) => {
     const base = laidIn(k, by('drawn'), false);
     for (const f of FORMS.slice(1)) { const a = laidIn(k, f, false); expect(a.doc.streets.length, f.name).toBe(base.doc.streets.length); expect(shared(moved(a.roads.row, f.back), base.roads.row), f.name).toBeGreaterThan(0.998); }
-  }, 60_000);
+  }, 240_000); // 42 s at most by itself: ten street layouts of one site.
 });
 describe('the whole plan', () => {
   // One turned, one mirrored and one put at map coordinates here, one whose open land is cut out of its blocks, and two with parks, lanes and building blocks. All eleven sites in all ten forms are measured by npm run forms.

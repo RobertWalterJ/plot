@@ -22,7 +22,7 @@ import type { SlopeChoice } from './presets.ts';
 import { badMeetings, MEET } from './streetMeetings.ts';
 import { slopeCost, streetGrade } from './streetGrade.ts';
 import { classByTraffic, type StreetLoad, type StreetTraffic } from './streetClasses.ts';
-import { blockAmongCells, isLarge, placeBlocks, relationsOf, type BlockAsk, type BlockSite, type PlacedBlock, type Relation } from './blocks.ts';
+import { blockAmongCells, isLarge, placeBlocks, rangeOf, relationsOf, type BlockAsk, type BlockSite, type PlacedBlock, type Relation } from './blocks.ts';
 import { bounds, bufferLine, closestOnSegment, difference, intersection, labelPoint, lineLength, offset, offsetRound, pointInPolygon, polygon, polygonArea, pt, rotatePt, totalArea, union, type Polygon, type Pt } from '../geometry/index.ts';
 import { fillet, filletPolyline, leastSampledRadius, sampleAlignment } from '../geometry/alignment.ts';
 import { circlePolygon } from '../generators/roads/ends.ts';
@@ -404,7 +404,7 @@ function landTaken(lines: readonly Centreline[], input: Pick<StreetLayoutInput, 
  * are (the shared geometry of the grid style, with wider corners and longer blocks), and off a main street between the
  * ways in, with its loops and courts. Both are compared as they end up, at the widths their classes give: a layout that
  * takes land kept open is out where the other does not. The one off a main street stays unless it
- * leaves a good deal more land out of reach. Then the better is used, and where the two come out level (their worths within
+ * leaves a good deal more land out of reach, or in blocks larger than they may be. Then the better is used, and where the two come out level (their worths within
  * `HIERARCHY.steady` of the street length, which is less than the estimate can tell apart) the one that reaches the land.
  */
 function edgesOrMain(input: StreetLayoutInput): StreetLayout {
@@ -421,11 +421,13 @@ function edgesOrMain(input: StreetLayoutInput): StreetLayout {
     const takes = landTaken(end.centrelines, input, [...(input.clear ?? []), ...(input.exact ?? [])]);
     // Beside land kept open frontage just past the even depths counts for less, not for nothing, for both alike (SPEC 6.16).
     const more = input.clear?.length ? goodFrontage(L, d * (1 + SEARCH.squeeze), true) - goodFrontage(L) : 0;
-    return { r, takes, joins: joinsBusier(end.centrelines, input), missed: end.missed?.length ?? 0, lost, far: totalArea(L.unserved()), length: L.length(), steep: input.ground ? L.placed.reduce((s, p) => s + streetGrade(p.shape, p.line.roadClass, input.ground!).over, 0) : 0, worth: networkWorth(L, entries) + more - meetingCost(L, input.minAngle) - HIERARCHY.relation * lost.length };
+    // Land a block takes past the most it may be is no better used than land no street reaches: it was not asked for.
+    const beyond = blocks.reduce((s, b) => { const ask = input.blocks?.find((x) => x.item === b.item); return s + (ask ? Math.max(0, polygonArea(b.polygon) - rangeOf(ask).most) : 0); }, 0);
+    return { r, takes, joins: joinsBusier(end.centrelines, input), missed: end.missed?.length ?? 0, lost, beyond, far: totalArea(L.unserved()), length: L.length(), steep: input.ground ? L.placed.reduce((s, p) => s + streetGrade(p.shape, p.line.roadClass, input.ground!).over, 0) : 0, worth: networkWorth(L, entries) + more - meetingCost(L, input.minAngle) - HIERARCHY.relation * lost.length };
   };
   const a = read(edges), b = read(proposeStreetLayout({ ...rest, lead: 'main', beat: a.worth }));
   if (!b.r.centrelines.length) return edges;
-  const kept = (x: typeof a) => x.takes < KEPT_TOLERANCE, first = kept(a) !== kept(b) ? kept(a) : b.joins && !a.joins ? false : a.missed !== b.missed ? a.missed < b.missed : a.steep > b.steep + 1e-6 || b.far - a.far <= HIERARCHY.leftBehind * d * d ? false : a.worth > b.worth - HIERARCHY.steady * Math.max(a.length, b.length);
+  const kept = (x: typeof a) => x.takes < KEPT_TOLERANCE, first = kept(a) !== kept(b) ? kept(a) : b.joins && !a.joins ? false : a.missed !== b.missed ? a.missed < b.missed : a.steep > b.steep + 1e-6 || b.far + b.beyond - a.far - a.beyond <= HIERARCHY.leftBehind * d * d ? false : a.worth > b.worth - HIERARCHY.steady * Math.max(a.length, b.length);
   const ha = (v: number) => (v / 10_000).toFixed(1), used = first ? a : b, other = first ? b : a;
   const why = `Plot laid the streets out from the edges of the site in, and off a main street between the ways in. ${first ? 'The first is used' : 'The second is used'}: it leaves ${ha(used.far)} ha with no street near, against ${ha(other.far)} ha${used.missed < other.missed ? `, and has room for ${other.missed - used.missed} more of the blocks` : ''}.`;
   return { ...used.r, notes: [why, ...used.r.notes.filter((n) => !/^Plot compared \d+ routes/.test(n) || !first)] };
