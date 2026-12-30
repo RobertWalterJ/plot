@@ -5,6 +5,7 @@ import { difference, intersection, polygon, polygonArea, pointInPolygon, pt, rec
 import { generateRoads, type Centreline } from '../../src/generators/roads/index.ts';
 import { generateLots, type Typology } from '../../src/generators/lots/index.ts';
 import { lotFrontageAtSetback, frontageViolation } from '../../src/generators/lots/frontage.ts';
+import { isLine } from '../../src/geometry/width.ts';
 import { combineRulesets, loadRuleset, resolve, type Ruleset } from '../../src/rules/index.ts';
 import { proposeCollector, proposeCourt, proposeCrescent, proposeCrescents, proposeCurvilinear, longAxis } from '../../src/principles/curvilinear.ts';
 import { findPattern, PATTERN_PRESETS } from '../../src/principles/presets.ts';
@@ -35,9 +36,10 @@ function expectTiling(r: { row: Polygon[]; blocks: Polygon[]; remnants: Polygon[
   // Rounding adds up along the edge cut: at most half a lattice step (0.5e-6 m) for each metre of right-of-way line.
   const edge = r.row.flatMap((p) => [p.outer, ...p.holes]).reduce((t, h) => t + h.reduce((q, c, i) => q + Math.hypot(c.x - h[(i + 1) % h.length]!.x, c.y - h[(i + 1) % h.length]!.y), 0), 0);
   expect(Math.abs(totalArea(r.row) + totalArea(parts) - polygonArea(s))).toBeLessThan(Math.max(tol, 0.5e-6 * edge));
-  // The pieces themselves are cut on a 1e-6 m lattice, so a shared edge can show a few 1e-6 m2 of rounding when intersected.
-  expect(totalArea(intersection(r.row, parts))).toBeLessThan(1e-4);
-  for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) expect(totalArea(intersection([parts[i]!], [parts[j]!]))).toBeLessThan(1e-4);
+  // The pieces themselves are cut on a 1e-6 m lattice, so a shared edge can show rounding when intersected: never wider than a line
+  // anywhere, and no more of it than the edge is long.
+  const over = intersection(r.row, parts); expect(over.filter((p) => !isLine(p))).toEqual([]); expect(totalArea(over)).toBeLessThan(Math.max(1e-4, 0.5e-6 * edge));
+  for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) { const both = intersection([parts[i]!], [parts[j]!]); expect(both.filter((p) => !isLine(p))).toEqual([]); expect(totalArea(both)).toBeLessThan(1e-4); }
 }
 
 describe('Toronto DIPS ruleset', () => {
@@ -176,6 +178,11 @@ describe('street ends and corners', () => {
   it('tiles a sharp bend to within the lattice', () => {
     const r = generateRoads({ site: block, centrelines: [{ id: 'S0', roadClass: 'minor-local', points: [pt(256, 175), pt(262, 239), pt(137, 94)], corner: 0, culDeSac: false }], rules: dips });
     expectTiling(r, block);
+  });
+
+  it('counts rounding along a long street line as rounding (found by the property below: 1.4 millionths of a metre wide along 240 m)', () => {
+    const streets = [[pt(207, 249), pt(67, 30)], [pt(30, 30), pt(68, 32)]];
+    expectTiling(generateRoads({ site: block, centrelines: streets.map((points, i) => ({ id: `S${i}`, roadClass: 'minor-local', points, corner: 0, culDeSac: false })), rules: dips }), block);
   });
 
   it('property: blocks, remnants and right-of-way tile the site, with curves, bulbs and corners', async () => {

@@ -2286,7 +2286,7 @@ An outline that is not a shape (fewer than three corners, a corner that is not a
 
 | | Widest place | |
 |---|---|---|
-| What rounding leaves between two pieces that share a line | Up to about 0.000004 m, measured on the reference plans | |
+| What rounding leaves between two pieces that share a line | Up to about 0.000004 m on the reference plans, and 0.00001 m on 3,000 layouts of random streets | |
 | Limit for rounding (`ROUNDING_WIDTH`) | 0.00002 m | A shape goes through at most a dozen operations, and each moves a line by at most 0.0000007 m. Two lines each that far out have no wider circle between them, however long they are or sharp the corner |
 | Listed one by one | 0.01 m and up | The finest distance a plan gives. This is about what a person can use, not about what is right |
 | Between the two | | A real error, counted in one line, never passed over |
