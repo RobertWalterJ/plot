@@ -72,7 +72,10 @@ function samples(l: readonly Pt[], step: number): Pt[] {
 /** What one pair of streets does, from their shapes alone. */
 interface Pair {
   slants: Pt[];
-  overlap: { at: Pt; length: number } | null;
+  /** Where the rights-of-way run into each other clear of any intersection of the two: places along the first, and how far off the second is. */
+  close: { at: Pt; d: number }[];
+  /** Where the two meet or cross. */
+  nodes: Pt[];
   /** For each end of the first and of the second: does it stand on the other, and is that one of the other's own ends? */
   ends: { on: boolean; tip: boolean }[];
 }
@@ -80,7 +83,7 @@ interface Pair {
 /** Pairs already worked out. A search moves one street at a time, so the others are asked for again and again. */
 const known = new WeakMap<readonly Pt[], WeakMap<readonly Pt[], { key: string; pair: Pair }>>();
 const boxes = new WeakMap<readonly Pt[], { x0: number; x1: number; y0: number; y1: number }>();
-const APART: Pair = { slants: [], overlap: null, ends: [0, 1, 2, 3].map(() => ({ on: false, tip: false })) };
+const APART: Pair = { slants: [], close: [], nodes: [], ends: [0, 1, 2, 3].map(() => ({ on: false, tip: false })) };
 
 function boxOf(l: readonly Pt[]) {
   let b = boxes.get(l);
@@ -97,29 +100,37 @@ function pairOf(a: MeetingLine, b: MeetingLine, minAngle: number): Pair {
   const had = of.get(b.shape);
   if (had?.key === key) return had.pair;
   const nodes = nodesOf(a.shape, b.shape);
-  let length = 0, at: Pt | null = null, near = Infinity;
+  const close: Pair['close'] = [];
   for (const here of samples(a.shape, MEET.step)) {
     if (here.x < q.x0 - room || here.x > q.x1 + room || here.y < q.y0 - room || here.y > q.y1 + room) continue;
     const d = distToLine(here, b.shape);
     if (d >= half - MEET.slack || nodes.some((n) => Math.hypot(n.x - here.x, n.y - here.y) < half * MEET.reach)) continue;
-    length += MEET.step;
-    if (d < near) { near = d; at = here; }
+    close.push({ at: here, d });
   }
   const slants = minAngle ? nodes.filter((n, k) => (angleAt(a.shape, b.shape, n) ?? 90) < minAngle - 0.5 && !nodes.slice(0, k).some((o) => Math.hypot(o.x - n.x, o.y - n.y) < half)) : [];
   const ends = ([[a.shape, b.shape], [b.shape, a.shape]] as const).flatMap(([l, o]) => [l[0]!, l[l.length - 1]!].map((e) => { const on = distToLine(e, o) < MEET.join; return { on, tip: on && directionAt(o, e).end }; }));
-  const pair: Pair = { slants, overlap: at && { at, length }, ends };
+  const pair: Pair = { slants, close, nodes, ends };
   of.set(b.shape, { key, pair });
   return pair;
 }
 
 export function badMeetings(lines: readonly MeetingLine[], minAngle = 0): BadMeeting[] {
-  const out: BadMeeting[] = [], touching = lines.map(() => [{ on: 0, through: false }, { on: 0, through: false }]);
+  const out: BadMeeting[] = [], touching = lines.map(() => [{ on: 0, through: false, by: -1 }, { on: 0, through: false, by: -1 }]);
+  const pairs = lines.map((a, i) => lines.map((b, j) => (j > i ? pairOf(a, b, minAngle) : null)));
+  const between = (i: number, j: number) => (i < j ? pairs[i]![j]! : pairs[j]![i]!);
+  lines.forEach((_, i) => { for (let j = i + 1; j < lines.length; j++) between(i, j).ends.forEach((e, k) => { if (e.on) { const t = touching[k < 2 ? i : j]![k % 2]!; t.on++; t.through ||= !e.tip; t.by = k < 2 ? j : i; } }); });
+  // A street drawn in pieces that run on end to end is one street. Where another meets one piece, the next piece is only
+  // the rest of the street it meets, so the room that intersection takes is no fault on either.
+  const goesOn = (i: number): number[] => touching[i]!.flatMap((t) => (t.on === 1 && !t.through ? [t.by] : []));
+  const parts = lines.map((_, i) => goesOn(i));
   lines.forEach((a, i) => {
     for (let j = i + 1; j < lines.length; j++) {
-      const b = lines[j]!, pair = pairOf(a, b, minAngle);
+      const b = lines[j]!, pair = between(i, j);
       for (const at of pair.slants) out.push({ kind: 'slant', ids: [a.id, b.id], at, length: 0 });
-      if (pair.overlap) out.push({ kind: 'overlap', ids: [a.id, b.id], ...pair.overlap });
-      pair.ends.forEach((e, k) => { if (e.on) { const t = touching[k < 2 ? i : j]![k % 2]!; t.on++; t.through ||= !e.tip; } });
+      if (!pair.close.length) continue;
+      const reach = ((a.width + b.width) / 2) * MEET.reach, met = [...parts[j]!.filter((o) => o !== i).flatMap((o) => between(i, o).nodes), ...parts[i]!.filter((o) => o !== j).flatMap((o) => between(j, o).nodes)];
+      const close = pair.close.filter((c) => !met.some((n) => Math.hypot(n.x - c.at.x, n.y - c.at.y) < reach));
+      if (close.length) out.push({ kind: 'overlap', ids: [a.id, b.id], at: close.reduce((x, y) => (y.d < x.d ? y : x)).at, length: close.length * MEET.step });
     }
     const pts = a.points ?? a.shape;
     for (let k = 1; k + 1 < pts.length; k++) {

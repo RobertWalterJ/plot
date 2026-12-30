@@ -12,7 +12,7 @@ import { measuresOf } from './measures.ts';
 import { bufferLine, lineLength, bounds, despike, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { isLine } from '../geometry/width.ts';
 import { requireSound } from '../geometry/outline.ts';
-import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, LotCache, MIX_GAP, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
+import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, LotCache, MIX_GAP, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { measureLots, type LotShape } from '../generators/lots/index.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE, UNREACHED_LAND } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
@@ -26,7 +26,10 @@ import type { SurveyReviewState } from '../survey/types.ts';
 import type { MassingContext, MassingDesign, MassingResult } from '../generators/massing/index.ts';
 import { generateParking, rowStandards } from '../generators/parking/index.ts';
 import type { ParkingLayout, ParkingParams } from '../generators/parking/types.ts';
-import { generateRoads, type RoadResult } from '../generators/roads/index.ts';
+import type { RoadResult } from '../generators/roads/index.ts';
+import { generateRoadsIn } from '../generators/roads/inFrame.ts';
+import { inFrame, type SiteFrame } from '../geometry/siteFrame.ts';
+import { lotStepsIn, madeIn } from '../generators/lots/inFrame.ts';
 import { walk, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode, OverrideLayer, Violation } from '../rules/index.ts';
 import { DEFAULTS } from './defaults.ts';
@@ -106,6 +109,8 @@ export interface RoadsRequest {
   stopAt?: Polygon[];
   /** Regular rows (LotMix.regular): street corners with no municipal rule take the design radius. */
   regular?: boolean;
+  /** The site's own frame its streets were laid out in (SPEC 26.15); without one they are drawn as given. */
+  frame?: SiteFrame;
 }
 
 /** What the survey review hands the generators (SPEC 21.13), in the plain form the worker takes. */
@@ -135,7 +140,7 @@ export function computeRoads(q: RoadsRequest): RoadResult {
   // Said before the streets are drawn, with the street named: the rule engine can only say that no rule applies.
   const unknown = rules.rules.has('road.row.width') && q.streets.find((l) => !resolveIfApplicable(rules, 'road.row.width', { roadClass: l.roadClass }, { settings: q.binding.settings, overrides: q.binding.overrides }));
   if (unknown) throw new Error(`The loaded rules have nothing for one of its street types: street ${unknown.id} is of the type "${unknown.roadClass}". Choose another type for it, or load rules that cover it.`);
-  return generateRoads({
+  return generateRoadsIn({
     site: q.site,
     centrelines: q.streets,
     rules,
@@ -145,7 +150,7 @@ export function computeRoads(q: RoadsRequest): RoadResult {
     keepOut: q.keepOut,
     ...(q.stopAt?.length ? { stopAt: { land: q.stopAt, classes: [...new Set(q.streets.map((s) => s.roadClass))].filter((c) => roadRank(c) === roadRank('local')) } } : {}),
     ...(q.regular ? { streetLineCorner: resolve(STREET_DEFAULTS, 'design.street.corner.streetline').value } : {}),
-  });
+  }, q.frame);
 }
 
 export interface BlockJob {
@@ -213,6 +218,8 @@ export interface FabricRequest {
   /** Regular rows (LotInput.regular). */
   regular?: boolean;
   principles?: PrinciplesRequest;
+  /** The site's own frame its streets were laid out in (SPEC 26.15); without one the lots are cut as drawn. */
+  frame?: SiteFrame;
   /** From the survey review (SPEC 21.13): land that is not lot land, and regions buildings keep off. */
   exclusions?: Polygon[];
   buildingKeepClear?: Polygon[];
@@ -470,7 +477,7 @@ export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotS
 
 /** One layout of the plan. Null where the edited lots do not lie over it; `refit` keeps those that still have their land. */
 function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Generator<LotStep, FabricResult | null, void> {
-  const once = <I, O>(name: string, input: I, make: (i: I) => O): O => (cache ? cache.once(name, input, make) : make(input));
+  const framed = q.frame ? inFrame(q.frame) : null, once = <I, O>(name: string, input: I, make: (i: I) => O): O => { const own = madeIn(framed, make), of = framed ? `${name}/${JSON.stringify(q.frame)}` : name; return cache ? cache.once(of, input, own) : own(input); };
   const notes: string[] = [];
   const lots: PlacedLot[] = [];
   const remnants: FabricResult['remnants'] = [];
@@ -688,7 +695,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // before the lots are cut: a few lots tried on it say which it is.
   if (asked.size && q.typologies.length && !q.as) for (const j of [...lotJobs].sort((a, b) => polygonArea(a.polygon) - polygonArea(b.polygon))) {
     if (!beside(j.polygon).some((x) => polygonArea(j.polygon) <= asked.get(x)! * BLOCK_SEARCH.over)) continue;
-    const t: LotResult = yield* lotSteps({ ...lotInput([j]), startNumber: 1 });
+    const t: LotResult = yield* lotStepsIn({ ...lotInput([j]), startNumber: 1 }, q.frame);
     const poor = t.remnants.some((r) => (!r.use && !r.could) || r.reason === OPEN_SPACE_CANDIDATE) || t.lots.some((l) => l.status === 'action' || l.review);
     if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + BLOCK_SEARCH.over, BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
   }
@@ -714,10 +721,11 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // Each square of land is in the band of the walk from its middle.
   const cellOf = (p: Pt) => ({ i: Math.round(p.x / BAND_CELL), j: Math.round(p.y / BAND_CELL) }), cells = new Map<string, number>();
   const walkFrom = middles.length ? walkField(buildGraph(network), middles) : null;
-  const bandAt = (p: Pt): number => {
-    const { i, j } = cellOf(p), k = `${i},${j}`, had = cells.get(k);
+  const bandAt = (p: Pt): number => bandOf(cellOf(framed ? framed.into(p) : p));
+  const bandOf = ({ i, j }: { i: number; j: number }): number => {
+    const k = `${i},${j}`, had = cells.get(k);
     if (had !== undefined) return had;
-    const at = { x: i * BAND_CELL, y: j * BAND_CELL }, d = walkFrom ? walkFrom(at) : Infinity;
+    const cell = { x: i * BAND_CELL, y: j * BAND_CELL }, at = framed ? framed.ground(cell) : cell, d = walkFrom ? walkFrom(at) : Infinity;
     const band = byHouses?.lines.some((l) => distToLine(at, l) <= byHouses.depth + BAND_CELL / 2) ? 3 : !nb || !walkFrom ? 0 : d <= nb.walk / 2 ? 0 : d <= nb.walk ? 1 : 2;
     cells.set(k, band);
     return band;
@@ -727,7 +735,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const types = inZones(rules, q.typologies).filter((t) => t.share > 0), fronts = types.map((t) => t.targetFrontage ?? resolveIfApplicable(rules, 'lot.frontage.min', lotInputs(t))?.value ?? 0);
     if (types.length < 2 || fronts.some((f) => !(f > 0))) return {};
     const areas = byHouses ? [0, 0, 0, 0] : [0, 0, 0];
-    for (const j of jobs) { const b = bounds(j.polygon.outer), lo = cellOf(pt(b.minX, b.minY)), hi = cellOf(pt(b.maxX, b.maxY)); for (let x = lo.i; x <= hi.i; x++) for (let y = lo.j; y <= hi.j; y++) { const p = pt(x * BAND_CELL, y * BAND_CELL); if (pointInPolygon(p, j.polygon)) areas[bandAt(p)]!++; } }
+    for (const j of jobs) { const own = framed ? framed.into(j.polygon) : j.polygon, b = bounds(own.outer), lo = cellOf(pt(b.minX, b.minY)), hi = cellOf(pt(b.maxX, b.maxY)); for (let x = lo.i; x <= hi.i; x++) for (let y = lo.j; y <= hi.j; y++) { const p = pt(x * BAND_CELL, y * BAND_CELL); if (pointInPolygon(p, own)) areas[bandOf({ i: x, j: y })]!++; } }
     // The step works in homes: a mix by street front is turned into homes and back. Whole percents, so a street moved a little cuts only the blocks it touches again.
     const byFront = q.mixBasis === 'frontage', homes = types.map((t, k) => ({ id: t.id, share: byFront ? t.share / fronts[k]! : t.share, front: fronts[k]! })), step = nb?.step ?? 0;
     const steps = byHouses ? stepMixBeside(homes, areas.slice(0, 3), areas[3]!, step) : stepMix(homes, areas, step);
@@ -751,7 +759,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
       });
       for (const [id, parts] of mixShares(places, kinds, q.mixBasis === 'frontage')) allocated.set(id, parts);
       // Blocks are cut each on its own, then a few again where the site as a whole is off its mix.
-      const cutOne = function* (j: { of: BlockJob[] }, parts: Record<string, number>) { return (yield* lotSteps({ ...lotInput(j.of, sharedOut(parts)), cache: store, startNumber: 1, leftovers: 'resolve' })) as LotResult; };
+      const cutOne = function* (j: { of: BlockJob[] }, parts: Record<string, number>) { return (yield* lotStepsIn({ ...lotInput(j.of, sharedOut(parts)), cache: store, startNumber: 1, leftovers: 'resolve' }, q.frame)) as LotResult; };
       const cuts = new Map<string, LotResult>();
       for (const j of jobs) cuts.set(j.id, yield* cutOne(j, allocated.get(j.id)!));
       const size = (l: Lot) => (q.mixBasis === 'frontage' ? l.frontage : q.mixBasis === 'lots' ? 1 : l.units), sumOf = (r: LotResult, id: string) => r.lots.reduce((x, l) => x + (l.typology === id ? size(l) : 0), 0);
@@ -784,7 +792,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const resolveOptions = { settings: b.settings, overrides: b.overrides };
     const own = ownMix(b0);
     if (!todOn || b0.rows || own) {
-      const parts = allocated.get(b0.id), cut = (holds: number) => lotSteps({ ...lotInput(jobs, parts ? sharedOut(parts) : own && sharesOf(own, holds)), ...(parts ? { cache: store } : {}), ...bandsFor(jobs, rules), startNumber: lots.length + 1, leftovers: q.leftovers, sideBySide: finishedSideBySide(q), ...(q.share ? { share: q.share } : {}) });
+      const parts = allocated.get(b0.id), cut = (holds: number) => lotStepsIn({ ...lotInput(jobs, parts ? sharedOut(parts) : own && sharesOf(own, holds)), ...(parts ? { cache: store } : {}), ...bandsFor(jobs, rules), startNumber: lots.length + 1, leftovers: q.leftovers, sideBySide: finishedSideBySide(q), ...(q.share ? { share: q.share } : {}) }, q.frame);
       // The homes a block holds are known once it is cut, so a number of homes is cut again with what the first try held.
       const guess = own?.basis === 'count' ? jobs.reduce((s, j) => s + polygonArea(j.polygon), 0) / (q.lotDepth ?? q.maxLotDepth ?? DEFAULTS.lotDepth) / (q.typologies.reduce((s, t) => s + (t.targetFrontage ?? 0), 0) / q.typologies.length || DEFAULTS.lotDepth) : 1;
       let res: LotResult = yield* cut(guess);
@@ -1387,7 +1395,7 @@ export function roadsAsked(doc: Doc, drawn: { boundary?: Ring; streets?: Doc['st
     minBlockArea: DEFAULTS.minBlockArea,
     exclusions: sv.exclusions,
     keepOut: noCornerLand(doc), stopAt: noStreetLand(doc),
-    regular: doc.lotMix.regular,
+    regular: doc.lotMix.regular, ...(doc.frame ? { frame: doc.frame } : {}),
   };
 }
 /** The blocks of a project, each with the rules and housing mix that apply to it. */
@@ -1409,7 +1417,7 @@ export function fabricAsked(doc: Doc, roads: RoadResult, blocks: readonly BlockJ
     maxLotDepth: doc.maxLotDepth ?? undefined,
     lotDepth: DEFAULTS.lotDepth,
     maxDepthRatio: DEFAULTS.maxDepthRatio,
-    regular: doc.lotMix.regular,
+    regular: doc.lotMix.regular, ...(doc.frame ? { frame: doc.frame } : {}),
     principles: buildPrinciples(doc, roads),
     exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions,
     lotLineOverrides: doc.lotLineRoles, hand: doc.handLots, accepted: doc.acceptedLots,

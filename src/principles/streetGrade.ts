@@ -4,7 +4,7 @@ import { sampleGrid, type Grid } from '../terrain/grid.ts';
 import { alongLine } from './curvilinear.ts';
 
 /** The ground a street layout is judged on: levels, and the steepest grade wanted for each road class (rise over run). */
-export interface StreetGround { grid: Grid; maxGrade: Readonly<Record<string, number>>; /** Where water leaves the site, the best place for a pond first. */ low?: readonly Pt[] }
+export interface StreetGround { grid: Grid; /** Where a place here is on the grid, when the streets are worked out in a frame of their own (SPEC 26.15). */ ground?: (p: Pt) => Pt; maxGrade: Readonly<Record<string, number>>; /** Where water leaves the site, the best place for a pond first. */ low?: readonly Pt[] }
 
 /** A grade is read over this length of street (m), so a bump or a ditch that grading takes out does not count, at this spacing. Search settings. */
 const READ_OVER = 30, STEP = 10;
@@ -21,6 +21,8 @@ export interface StreetGrade {
   over: number;
 }
 
+const height = (grid: Grid, p: Pt) => sampleGrid(grid, p.x, p.y);
+
 /** The grades along one street. */
 export function streetGrade(points: readonly Pt[], roadClass: string, g: StreetGround): StreetGrade {
   const total = lineLength(points), out: StreetGrade = { length: 0, steep: 0, max: 0, at: null, climb: 0, over: 0 }, limit = g.maxGrade[roadClass];
@@ -28,7 +30,7 @@ export function streetGrade(points: readonly Pt[], roadClass: string, g: StreetG
   const n = Math.max(1, Math.round(total / STEP)), step = total / n, half = Math.min(READ_OVER, total) / 2;
   for (let k = 0; k < n; k++) {
     const m = Math.min(Math.max((k + 0.5) * step, half), total - half);
-    const a = alongLine(points, m - half).at, b = alongLine(points, m + half).at, za = sampleGrid(g.grid, a.x, a.y), zb = sampleGrid(g.grid, b.x, b.y);
+    const a = alongLine(points, m - half).at, b = alongLine(points, m + half).at, on = g.ground ?? ((p: Pt) => p), za = height(g.grid, on(a)), zb = height(g.grid, on(b));
     if (Number.isNaN(za) || Number.isNaN(zb)) continue;
     const s = Math.abs(zb - za) / (2 * half);
     out.length += step;

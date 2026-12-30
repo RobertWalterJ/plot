@@ -47,7 +47,7 @@ export interface LayoutSettings {
   junctionSpacing: number;
   /** On sloping ground, how much frontage the streets give up to run less steeply (SPEC Phase 16). */
   slope: SlopeChoice;
-  grid: { blockLength: number; orientation: 'site' | 'east-west' | number; tolerance: number };
+  grid: { blockLength: number; orientation: 'site' | 'east-west' | number; tolerance: number; /** Which way east is (radians) in the site's own frame. Set while streets are worked out, never by a person (SPEC 26.15). */ east?: number };
   cluster: { openSpaceShare: number; featureSetback: number; groupGap: number };
 }
 

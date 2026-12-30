@@ -1165,7 +1165,7 @@ export const useStore = create<Store>((set, get) => ({
     layStreets(get, set, { ...doc, principles }, curved, undefined, () => get().setLayoutStyle(style, slope, lead), (r) => {
       if (!r.streets.length) { set({ message: r.notes[0] ?? 'No streets fit this site.' }); get().run('Street layout style', { principles }, `layout-style:${newId('k')}`); return; }
       set({ message: r.notes.join('\n'), selection: {}, streetDraft: null, liveStreets: null });
-      get().run(label, { principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] }, `layout-style:${newId('k')}`);
+      get().run(label, { principles, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [], frame: r.frame }, `layout-style:${newId('k')}`);
     });
   },
   proposeCurvedStreets: (presetId, how) => {
@@ -1185,7 +1185,7 @@ export const useStore = create<Store>((set, get) => ({
       // Crescents are added to the street they loop off; the collector pattern may replace.
       const replace = how === 'replace' && preset.streets.kind !== 'crescent';
       // Replacing the streets also replaces the open space the layout style reserved (the person's own parks stay).
-      get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] } : {}) }, `curved:${newId('k')}`);
+      get().run(replace ? 'Propose streets' : 'Add curved streets', { streets: replace ? r.streets : [...doc.streets, ...r.streets], ...(replace ? { openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [], frame: r.frame } : {}) }, `curved:${newId('k')}`);
     });
   },
   nameStreet: (id, name) => get().run('Street name', { streets: replaceStreet(get().doc.streets, id, ({ name: _, ...x }) => (name.trim() ? { ...x, name: name.slice(0, 60) } : x)) }, `street-name:${id}`),

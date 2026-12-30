@@ -60,7 +60,7 @@ const GAIN = 0.1;
 export function tryEdge(doc: Doc, at: { x: number; y: number }, use: LandEdgeUse | null, levels: Partial<ProposeDoc> = {}): EdgeTrial {
   const edges = landEdges(doc.boundary, edgedLand(doc)), i = edges.map((e, k) => ({ k, d: distToLine(at, e.line) })).sort((a, b) => a.d - b.d)[0]?.k ?? -1, edge = edges[i];
   const own = { ...doc, landEdges: edge ? chooseLandEdge(edges, doc.landEdges, i, use) : doc.landEdges };
-  const asIs: EdgeParts = { landEdges: own.landEdges, streets: doc.streets, openSpace: doc.openSpace, planned: doc.planned, brief: doc.brief, frames: doc.frames };
+  const asIs: EdgeParts = { landEdges: own.landEdges, streets: doc.streets, openSpace: doc.openSpace, planned: doc.planned, brief: doc.brief, frames: doc.frames, ...(doc.frame ? { frame: doc.frame } : {}) };
   if (!edge || !doc.streets.length) return { use, parts: asIs, streetLength: null, streetShare: null, lots: null, mix: null, path: 0, notes: [] };
   const lay = (parts: EdgeParts, notes: string[]): EdgeTrial => {
     if (!parts.streets.length) return { use, parts, streetLength: null, streetShare: null, lots: null, mix: null, path: 0, notes };
@@ -82,7 +82,7 @@ export function tryEdge(doc: Doc, at: { x: number; y: number }, use: LandEdgeUse
   const joined = joinBeside({ ...own, ...levels }, edge, rules, classes, preset);
   if (joined) { const t = lay({ ...asIs, streets: joined }, ['One street is added. The rest stay where they are.']); if (t.mix && t.mix.street >= BESIDE_IT) return t; }
   const r = curvedStreets({ ...own, ...levels }, preset, rules, classes);
-  const again = lay({ landEdges: own.landEdges, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [] }, ['No street could be joined to the ones on the plan, so all the streets you have not fixed are laid out again.', ...r.notes.filter((n) => /beside/.test(n))]);
+  const again = lay({ landEdges: own.landEdges, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, frames: r.frames ?? [], ...(r.frame ? { frame: r.frame } : {}) }, ['No street could be joined to the ones on the plan, so all the streets you have not fixed are laid out again.', ...r.notes.filter((n) => /beside/.test(n))]);
   return again.mix && again.mix.street > now + GAIN ? again : left('there is no room, or no way to join it to the other streets. Draw the street yourself, or choose a path or no preference.');
 }
 /** What is beside an edge in words, most first. */

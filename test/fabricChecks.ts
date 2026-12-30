@@ -49,7 +49,7 @@ export function layoutStreets(site: Pt[], streets: readonly Street[] | 'propose'
     const t0 = performance.now();
     const r = curvedStreets({ ...doc, ...(levels ? { levels } : {}) }, preset, loadCombined(defaultPresetIds(doc)), roadClasses(defaultPresetIds(doc)));
     if (times) times.streets = performance.now() - t0;
-    doc = { ...doc, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief };
+    doc = { ...doc, streets: r.streets, openSpace: r.openSpace, planned: r.planned, brief: r.brief, ...(r.frame ? { frame: r.frame } : {}) };
     notes = r.notes;
   } else {
     doc = { ...doc, streets: streets.map((x) => ({ ...x, points: x.points.map((p) => ({ ...p })) })) };

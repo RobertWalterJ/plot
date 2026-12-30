@@ -38,6 +38,7 @@ import { cleanWidth } from './streetWidths.ts';
 import { cleanClosures, type Closure } from '../principles/movement.ts';
 import { cleanMark, heldAfterEdit, type Marked } from './decisionMarks.ts';
 import { DEFAULTS, type ParamsForm } from './defaults.ts';
+import { cleanFrame, type SiteFrame } from '../geometry/siteFrame.ts';
 import { currentPresetId, defaultPresetId, findPreset, OWN_CIRCLE } from './rulesets.ts';
 import { sanitiseGround, type Ground } from './ground.ts';
 import { defaultGrading, mergeGrading, type GradingSettings } from './gradingModel.ts';
@@ -251,6 +252,8 @@ export interface Doc {
   planned: PlannedBlock[];
   /** What was decided for each neighbourhood when its streets were drawn (SPEC 6.12): its main street and the crossings along it. */
   frames: NeighbourhoodFrame[];
+  /** The site's own frame its streets were laid out in, so its lots are cut in the same one (SPEC 26.15). None on a plan made before there was one, which stays as it was drawn. */
+  frame?: SiteFrame;
   /** Starred points: about where the person wants parks, schools, the centre and other uses (planPoints.ts). */
   points: PlanPoint[];
   /** Phase areas, in the order they are built (blockPlan.ts). Land in none is the last phase. */
@@ -435,6 +438,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.planned = sanitisePlanned(r.planned);
   merged.brief = withLines(merged.brief, merged.planned);
   merged.frames = sanitiseFrames(r.frames);
+  const frame = cleanFrame(r.frame); if (frame) merged.frame = frame; else delete merged.frame;
   merged.edges = sanitiseEdges(r.edges);
   merged.landEdges = sanitiseLandEdges(r.landEdges);
   merged.areaMixes = sanitiseAreaMixes(r.areaMixes);

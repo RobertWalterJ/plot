@@ -45,6 +45,8 @@ export interface GridStyle {
   blockLength: number;
   /** 'site': along the site's long axis (or the access points); 'east-west': within `tolerance` of east-west where that fits; a number: this bearing in degrees. */
   orientation: 'site' | 'east-west' | number;
+  /** Which way east is (radians), where the streets are worked out in a frame of their own (SPEC 26.15); 0 where left out. */
+  east?: number;
   /** How far from east-west the 'east-west' preference may turn (degrees). */
   tolerance: number;
 }
@@ -402,7 +404,8 @@ function landTaken(lines: readonly Centreline[], input: Pick<StreetLayoutInput, 
  * are (the shared geometry of the grid style, with wider corners and longer blocks), and off a main street between the
  * ways in, with its loops and courts. Both are compared as they end up, at the widths their classes give: a layout that
  * takes land kept open is out where the other does not. The one off a main street stays unless it
- * leaves a good deal more land out of reach, and the other is clearly better.
+ * leaves a good deal more land out of reach. Then the better is used, and where the two come out level (their worths within
+ * `HIERARCHY.steady` of the street length, which is less than the estimate can tell apart) the one that reaches the land.
  */
 function edgesOrMain(input: StreetLayoutInput): StreetLayout {
   const { lead, ...rest } = input, d = input.lotDepth;
@@ -422,7 +425,7 @@ function edgesOrMain(input: StreetLayoutInput): StreetLayout {
   };
   const a = read(edges), b = read(proposeStreetLayout({ ...rest, lead: 'main', beat: a.worth }));
   if (!b.r.centrelines.length) return edges;
-  const kept = (x: typeof a) => x.takes < KEPT_TOLERANCE, first = kept(a) !== kept(b) ? kept(a) : b.joins && !a.joins ? false : a.missed !== b.missed ? a.missed < b.missed : a.steep > b.steep + 1e-6 || b.far - a.far <= HIERARCHY.leftBehind * d * d ? false : a.worth > b.worth + HIERARCHY.steady * b.length;
+  const kept = (x: typeof a) => x.takes < KEPT_TOLERANCE, first = kept(a) !== kept(b) ? kept(a) : b.joins && !a.joins ? false : a.missed !== b.missed ? a.missed < b.missed : a.steep > b.steep + 1e-6 || b.far - a.far <= HIERARCHY.leftBehind * d * d ? false : a.worth > b.worth - HIERARCHY.steady * Math.max(a.length, b.length);
   const ha = (v: number) => (v / 10_000).toFixed(1), used = first ? a : b, other = first ? b : a;
   const why = `Plot laid the streets out from the edges of the site in, and off a main street between the ways in. ${first ? 'The first is used' : 'The second is used'}: it leaves ${ha(used.far)} ha with no street near, against ${ha(other.far)} ha${used.missed < other.missed ? `, and has room for ${other.missed - used.missed} more of the blocks` : ''}.`;
   return { ...used.r, notes: [why, ...used.r.notes.filter((n) => !/^Plot compared \d+ routes/.test(n) || !first)] };
@@ -1147,8 +1150,8 @@ export function gridBearing(site: Polygon, g: GridStyle, access: readonly Access
   // East-west: the long streets run within the tolerance of east-west; take the site's axis if it is already that close.
   const tol = (g.tolerance * Math.PI) / 180;
   const wrap = (x: number) => { let v = x % Math.PI; if (v > Math.PI / 2) v -= Math.PI; if (v < -Math.PI / 2) v += Math.PI; return v; };
-  const off = wrap(axis);
-  return Math.abs(off) <= tol ? off : Math.sign(off) * tol;
+  const east = g.east ?? 0, off = wrap(axis - east);
+  return east + (Math.abs(off) <= tol ? off : Math.sign(off) * tol);
 }
 
 /**

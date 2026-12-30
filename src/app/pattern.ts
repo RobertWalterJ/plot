@@ -1,3 +1,5 @@
+import { frameFor, proposedIn } from './framed.ts';
+import type { SiteFrame } from '../geometry/siteFrame.ts';
 import { streetLabel } from './streetFaults.ts';
 import { streetGrade, type StreetGround } from '../principles/streetGrade.ts';
 import { edgeOpenings, type EdgeChoice } from '../principles/siteEdges.ts';
@@ -302,7 +304,7 @@ function fittedTogether<T extends StreetLayout & { blocks?: PlacedBlock[] }>(r: 
     notes: [...r.notes, `Plot adjusted stretches of its own streets (${say}) where the land beside them was too thin or too deep for lots.`] };
 }
 
-export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres' | 'besideHouses' | 'surroundings' | 'points' | 'frames' | 'edges' | 'landEdges'>> & {
+export type ProposeDoc = Pick<Doc, 'boundary' | 'streets' | 'maxLotDepth'> & Partial<Pick<Doc, 'accessPoints' | 'principles' | 'lotMix' | 'openSpace' | 'survey' | 'brief' | 'planned' | 'yield' | 'nearbyHomes' | 'nearbyShops' | 'centres' | 'besideHouses' | 'surroundings' | 'points' | 'frames' | 'edges' | 'landEdges' | 'frame'>> & {
   /** The existing ground, where there is a survey (siteGround.ts). */
   levels?: StreetGround;
 };
@@ -341,12 +343,16 @@ export function joinBeside(doc: ProposeDoc, edge: LandEdge, rules: LoadedRuleset
  */
 export function curvedStreets(own: ProposeDoc, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string, only?: Pt): Proposed {
   requireSound(own.boundary);
-  const asks = (own.planned ?? []).filter((b) => b.keep && b.round?.length);
-  if (!asks.length || p.streets.kind === 'crescent') return laidStreets(own, p, rules, classes, parentId, only);
-  return forProgramme(own, asks, (doc) => laidStreets(doc, p, rules, classes, parentId, only), rules, classes, pickClass(p.curve?.roadClasses.local ?? ['local'], classes));
+  const lay = (at: ProposeDoc, spot?: Pt): Proposed => {
+    const asks = (at.planned ?? []).filter((b) => b.keep && b.round?.length);
+    if (!asks.length || p.streets.kind === 'crescent') return laidStreets(at, p, rules, classes, parentId, spot);
+    return forProgramme(at, asks, (doc) => laidStreets(doc, p, rules, classes, parentId, spot), rules, classes, pickClass(p.curve?.roadClasses.local ?? ['local'], classes));
+  };
+  // Streets added to a plan, or one area drawn again, keep the frame the rest of the plan was laid out in (SPEC 26.15).
+  return proposedIn(own, only || p.streets.kind === 'crescent' ? own.frame ?? null : frameFor(own), only, lay);
 }
 
-export interface Proposed { streets: Street[]; notes: string[]; openSpace: ReservedOpenSpace[]; planned: PlannedBlock[]; brief: BriefItem[]; frames?: NeighbourhoodFrame[] }
+export interface Proposed { streets: Street[]; notes: string[]; openSpace: ReservedOpenSpace[]; planned: PlannedBlock[]; brief: BriefItem[]; frames?: NeighbourhoodFrame[]; /** The site's own frame it was laid out in: its lots are cut in the same one. */ frame?: SiteFrame }
 
 /** What lies round each block, on streets with no lots cut yet: rear lanes are laid as the lots will have them. */
 export function roundOnStreets(doc: ProposeDoc, streets: readonly Street[], planned: readonly PlannedBlock[], rules: LoadedRuleset, classes: readonly string[], of: readonly PlannedBlock[]): WantRead[][] {
