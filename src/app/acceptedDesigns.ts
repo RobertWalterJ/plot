@@ -46,7 +46,7 @@ export const holds = (doc: Doc, d: AcceptedDesign, rules = rulesMark(doc)): bool
 
 /** Choices the plan no longer shows as they were made, and why. */
 export interface Unkept { design: AcceptedDesign; why: string }
-export function unkept(doc: Doc, f: Pick<FabricResult, 'designs'>): Unkept[] {
+export function unkept(doc: Doc, f: Pick<FabricResult, 'designs' | 'unheld'>): Unkept[] {
   const has = new Set((f.designs ?? []).map((d) => d.id)), rules = rulesMark(doc);
-  return doc.designs.filter((d) => !has.has(d.id)).map((design) => ({ design, why: design.rules !== rules ? 'The rules or the types of home have changed since, so this block was laid out again.' : design.asked !== askedMark(doc, design.land) ? 'What you asked for on this land has changed since, so it was laid out again.' : 'A later change to a street or a block reaches this land, so it was laid out again.' }));
+  return doc.designs.filter((d) => !has.has(d.id)).map((design) => ({ design, why: design.rules !== rules ? 'The rules or the types of home have changed since, so this block was laid out again.' : design.asked !== askedMark(doc, design.land) ? 'What you asked for on this land has changed since, so it was laid out again.' : f.unheld?.includes(design.id) ? 'Its lots are not in this project, so this block was laid out again and can differ from the layout you chose.' : 'A later change to a street or a block reaches this land, so it was laid out again.' }));
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { sheetSize, type Orientation, type SheetSize } from '../../io/pdfWrite.ts';
 import { downloadBytes } from '../download.ts';
 import { exportSourceFrom, layoutDue, layoutFailed } from '../exportAction.ts';
+import { outlineProblem } from '../../geometry/outline.ts';
 import { gisFile, lonLatAvailable, type GisKind } from '../exportGis.ts';
 import { EXPORT_SCALES, SHEETS, buildExport, exportFile, type ExportKind, type ExportSource } from '../exportPlan.ts';
 import { sheetFile } from '../sheetViews.ts';
@@ -24,6 +25,7 @@ export function ExportPanel() {
   const layout = gen.result?.options[optionIndex] ?? null;
   const busy = layoutDue({ doc, gen, sub });
 
+  const wrong = doc.boundary.length ? outlineProblem(doc.boundary) : null;
   const source = useMemo<ExportSource | null>(() => exportSourceFrom(doc, sub.roads, sub.fabric, layout), [doc, sub.roads, sub.fabric, layout]);
 
   const plan = useMemo(() => {
@@ -73,7 +75,7 @@ export function ExportPanel() {
   return (
     <section className="panel" aria-label="Export" data-testid="export-panel">
       <h2>Export</h2>
-      {!source && <p className="muted small">{subdivision ? 'Load a site and assign lot fabric to a block to draft a plan.' : 'Load a site with a parking layout to draft a plan.'}</p>}
+      {!source && <p className="muted small">{wrong ? wrong.text : subdivision ? 'Load a site and assign lot fabric to a block to draft a plan.' : 'Load a site with a parking layout to draft a plan.'}</p>}
       {typeof plan === 'string' && <p className="note error">{plan}</p>}
       {sheet && <p className="muted small" data-testid="export-sheet-note">DXF, PDF and GeoJSON are of the plan shown, at its own size and scale.</p>}
       <div className="menu-wrap">

@@ -18,6 +18,7 @@
  *     access target, re-pack, and repeat until the accessible count settles.
  *  6. Score by stalls, then aisle area per stall; return the best options.
  */
+import { requireSound } from '../../geometry/outline.ts';
 import {
   bounds, centroid, convexInside, difference, edgeDirections, intersection, offset, polygon, polygonArea, pt,
   rotatePolygon, rotateRing, totalArea, union, type Polygon, type Pt, type Ring,
@@ -77,6 +78,7 @@ interface Candidate {
 export function generateParking(input: ParkingInput): ParkingResult {
   const t0 = globalThis.performance?.now() ?? Date.now();
   const { boundary, rules, params, mode } = input;
+  requireSound(boundary.outer);
   const ref = input.geometryRef ?? 'site';
   const opts = input.resolveOptions ?? {};
   const whole: Polygon = polygon(boundary.outer, boundary.holes);

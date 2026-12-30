@@ -66,12 +66,12 @@ export function LandGap() {
 }
 
 /** Why the plan could not be laid out, with the likely remedy first where a street or lot type has no rule. */
-export const plainError = (e: string): string => (/^No case of rule/.test(e) ? `The plan could not be laid out: the loaded rules have nothing for one of its street or lot types. Choose another type for it, or load rules that cover it. (${e})` : `The plan could not be laid out. (${e})`);
+export const plainError = (e: string): string => (/^(The site outline|The loaded rules) /.test(e) ? `The plan could not be laid out. ${e}` : /^No case of rule/.test(e) ? `The plan could not be laid out: the loaded rules have nothing for one of its street or lot types. Choose another type for it, or load rules that cover it. (${e})` : `The plan could not be laid out. (${e})`);
 
 /** First in Check where the plan could not be laid out. */
 export function PlanError() {
-  const e = useStore((s) => (s.doc.mode === 'subdivision' ? s.sub.error : null));
-  return e ? <p className="note error" data-testid="plan-error">{plainError(e)}</p> : null;
+  const e = useStore((s) => (s.doc.mode === 'subdivision' ? s.sub.error : null)), streets = useStore((s) => s.doc.streets);
+  return e ? <p className="note error" data-testid="plan-error">{withStreetNames(plainError(e), streets)}</p> : null;
 }
 
 export function SubStatsPanel() {
@@ -87,7 +87,7 @@ export function SubStatsPanel() {
     <section className="panel stats" aria-label="Statistics">
       <h2>Results</h2>
       {sub.status === 'running' && <p className="muted" data-testid="gen-status">Laying out streets...</p>}
-      {sub.error && <p className="note error">{plainError(sub.error)}</p>}
+      {sub.error && <p className="note error">{withStreetNames(plainError(sub.error), doc.streets)}</p>}
       {!roads && sub.status !== 'running' && <p className="muted">Load a site to see statistics.</p>}
 
       {roads && (

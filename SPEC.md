@@ -2214,7 +2214,8 @@ How a person works in Plot from start to finish. The stages are in order, and ea
 - Rear lanes and driveways on main streets each take one of these on the Principles panel: required, preferred, or not decided. The default is what earlier projects had. None of this is a rule of any town.
 
 ### 26.9 A layout the person chose stays chosen
-- The project records each layout taken up: its land, the rules and the choices it was laid out under, and its lots (`acceptedDesigns.ts`). After an edit elsewhere the layout is put back as it was chosen (`heldDesigns.ts`), lot numbers and all.
+- The project records each layout taken up: its land, the rules and the choices it was laid out under, and how many lots it had (`acceptedDesigns.ts`). The lots themselves are in the finished plan. After an edit elsewhere the layout is put back as it was chosen (`heldDesigns.ts`), lot numbers and all.
+- A project opened without its finished plan has the choice and not its lots, so the land is laid out again. The notes and Check say so. Keeping the lots in the project itself is part of G0-B (roadmap, C40).
 - If the finished plan with the chosen layouts has a fault that the same plan without them does not, they give way and are listed. Lots shaped by hand stay in either case. Before 2026-12-29 they were lost when no chosen layout held.
 - An edit that reaches its land, its rules or what was asked of it lays the land out again. The choice is then listed on Check with the reason. It is never dropped in silence, and one undo brings it back.
 - **Decided 2026-12-29, not built.** Keeping a design and judging it are two things. A changed requirement or preference should not discard the planner's layout: the layout stays, is judged again under the new rules, and the requirements it no longer meets are listed. Laying it out again is then a choice. Today a changed rule still lays the land out again (roadmap, C24).
@@ -2306,6 +2307,18 @@ An outline that is not a shape (fewer than three corners, a corner that is not a
 - **Where it is used.** On the plan on show, whatever made it: laid out, put together with a redesign, edited by hand, put back as chosen, or opened from a file. "Land that does not add up" names the pieces and shows the place. **Nothing is mended.** A project with a fault opens, can be edited, and is not called sound.
 - The land use schedule shows land no line holds ("Unallocated") and land counted twice or outside the site on two lines, so neither hides the other.
 - The check agrees with a count of points, which uses no polygon operation, on 200 random layouts, and the rule for new faults on 300 pairs of them.
+
+**A site has to be one piece of land, gone round once.** An outline that crosses itself has an area that is not the land inside it. Until 2026-12-30 such a site was laid out, measured on the wrong area and called sound. `src/geometry/outline.ts` is the one test for an outline, and reads it the same way as the check above.
+
+| Where | What happens |
+|---|---|
+| Drawn, dragged, typed, imported or swapped in | Refused, with the sides that cross, counted from corner 1. Points being drawn stay, so the last can be taken back |
+| A block, phase or reserve being drawn | The same |
+| A project kept earlier | It opens as it was and says so. No street, lot, parking space, figure or export is made until it is mended, which can be done a corner at a time |
+| A project file with a corner or a street point that has no position, or land further across than 10 km or off every map | Refused with the reason. These are damage or the wrong units, and the layout would stop inside a library or run out of memory |
+| A street of a type the road standards do not have | The project opens. The plan is not laid out, and the street is named |
+
+An outline wound either way, with a corner given twice, or pinched together at one corner is sound, and is used as before. Two pieces that are not shapes and are exactly alike count as two.
 
 **Land with a hole in it.** A block, a reserve or a site is kept as one outline, so a hole was lost and the land in it counted twice. Until blocks can have holes (planned work):
 

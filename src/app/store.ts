@@ -44,6 +44,7 @@ import { loadExportSettings, persistExportSettings, type ExportSettings } from '
 import { cleanWidth, streetWidth } from './streetWidths.ts';
 import { cleanClosures, type Closure } from '../principles/movement.ts';
 import { applyHouseStyle, applyPattern, blocksOnStreets, gridStreets, type curvedStreets, edgedLand } from './pattern.ts';
+import { outlineProblem } from '../geometry/outline.ts';
 import { drawStreets } from './streetRun.ts';
 import { cleanMix, isMixUse, type BlockMix } from '../principles/blockParts.ts';
 import type { ParkingEdit } from '../principles/shopsBlock.ts';
@@ -325,7 +326,8 @@ interface Store {
   gis: GisFlow | null;
   placeMap: PlaceMap | null;
 
-  run: (label: string, patch: Partial<Doc>, key?: string) => void;
+  /** The one way the project changes. A site outline that is not sound is refused with the reason, except where `opened`: a project kept earlier opens as it was, for the person to mend. True where the change was made. */
+  run: (label: string, patch: Partial<Doc>, key?: string, opened?: boolean) => boolean;
   undo: () => void;
   redo: () => void;
   startDrawing: () => void;
@@ -647,8 +649,11 @@ export const useStore = create<Store>((set, get) => ({
   gis: null,
   placeMap: null,
 
-  run: (label, asked, key = label) => {
-    const { doc, undoStack } = get(), given: Partial<Doc> = asked.streets ? { ...asked, streets: renumbered(asked.streets, doc.streets) } : asked;
+  run: (label, asked, key = label, opened = false) => {
+    const { doc, undoStack } = get(), refused = opened || !asked.boundary?.length || asked.boundary === doc.boundary ? null : outlineProblem(asked.boundary);
+    // One that crossed itself already may be mended a corner at a time.
+    if (refused && !(refused.kind === 'crossed' && doc.boundary.length && outlineProblem(doc.boundary)?.kind === 'crossed')) { useUi.getState().showToast(refused.text); return false; }
+    const given: Partial<Doc> = asked.streets ? { ...asked, streets: renumbered(asked.streets, doc.streets) } : asked;
     // Land the natural hazards keep clear follows the site, the features and the municipality.
     const next = { ...doc, ...given }, follows = (next.hazards.features.length || doc.openSpace.some((o) => o.hazard)) && ((['boundary', 'hazards', 'zoningId'] as const).some((k) => k in given && given[k] !== doc[k]) || (!!given.principles && given.principles.planting !== doc.principles.planting));
     const patch: Partial<Doc> = follows ? { ...given, openSpace: withHazardLand(next, () => newId('o')) } : given;
@@ -663,6 +668,7 @@ export const useStore = create<Store>((set, get) => ({
       stack = [...undoStack, { label, key, at: now, before, after: patch }];
     }
     set({ doc: applyPatch(doc, patch), undoStack: stack, redoStack: [], savedPlan: null });
+    return true;
   },
 
   undo: () => {
@@ -684,6 +690,8 @@ export const useStore = create<Store>((set, get) => ({
   closeDrawing: () => {
     const { drawing, run, fit } = get();
     if (!drawing || drawing.length < 3) return;
+    // The points drawn stay, so the last can be taken back.
+    const wrong = outlineProblem(drawing); if (wrong) { useUi.getState().showToast(wrong.text); return; }
     set({ drawing: null });
     run('Draw boundary', { boundary: drawing }, `draw:${Date.now()}`);
     fit();
@@ -844,7 +852,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ scenarios: list, message: '', drawing: null, streetDraft: null, blockDraft: null, streetVia: null, placingStation: false, placingAccess: false, placingBlock: null, selection: {}, live: null, liveStreets: null });
     for (const r of f.results) keep(r);
     void store(f.results.map((r) => r.key));
-    get().run('Open project', f.doc, `open:${newId('k')}`);
+    get().run('Open project', f.doc, `open:${newId('k')}`, true);
     set({ savedPlan: f.plan, fromVersion: null, ...(as ? { undoStack: [], redoStack: [], projectId: as.id ?? null, compareIds: [] } : {}) });
     get().fit();
     useUi.getState().showToast(['Project opened.', ...f.notes, ...(clash.length ? ['Your own version of a ruleset was kept in place of the one in the file.'] : [])].join(' '));
@@ -854,7 +862,7 @@ export const useStore = create<Store>((set, get) => ({
     const sc = get().scenarios.find((x) => x.id === id);
     if (!sc) return;
     set({ drawing: null, streetDraft: null, blockDraft: null, streetVia: null, placingStation: false, placingAccess: false, placingBlock: null, selection: {}, live: null, liveStreets: null });
-    get().run(`Load version ${sc.name}`, structuredClone(migrateDoc(sc.snapshot)), `scenario:${Date.now()}`);
+    get().run(`Load version ${sc.name}`, structuredClone(migrateDoc(sc.snapshot)), `scenario:${Date.now()}`, true);
     set({ savedPlan: sc.plan ?? null, fromVersion: sc.id });
     get().fit();
     // A version is shown as it was saved. Where its finished layout is not here any more, that is said: it is not passed off as the same plan.
@@ -903,6 +911,7 @@ export const useStore = create<Store>((set, get) => ({
     if (!f || !f.result || !cand) return;
     const origin = surveyOrigin(cand.polygon);
     const boundary = shiftPolygon(cand.polygon, origin).outer;
+    const wrong = outlineProblem(boundary, 'This outline'); if (wrong) { useUi.getState().showToast(wrong.text); return; }
     const ref = referenceFromImport(f.result.layers, origin, candidateId);
     const others = f.result.candidates.filter((c) => c !== cand).slice(0, 8).map((c) => ({ label: `${c.feature.layer} polygon`, ring: shiftPolygon(c.polygon, origin).outer }));
     set({ drawing: null, streetDraft: null, selection: {}, live: null, liveStreets: null, gis: null });
@@ -959,7 +968,8 @@ export const useStore = create<Store>((set, get) => ({
     if (style) get().run(`House style ${style.label}`, applyHouseStyle(get().doc, style), `house-style:${newId('k')}`);
   },
   proposeStreetGrid: (how, roadClass) => {
-    const { doc } = get();
+    const { doc } = get(), wrong = doc.boundary.length ? outlineProblem(doc.boundary) : null;
+    if (wrong) { set({ message: wrong.text }); return; }
     const fresh = gridStreets(doc.boundary, doc.principles.grid, roadClass);
     if (!fresh.length) { set({ message: 'No grid fits this site at that spacing.' }); return; }
     set({ message: '', selection: {}, streetDraft: null, liveStreets: null });
@@ -1021,6 +1031,7 @@ export const useStore = create<Store>((set, get) => ({
   finishBlock: () => {
     const { blockDraft, doc } = get();
     if (!blockDraft) return;
+    const wrong = blockDraft.points.length < 3 ? null : outlineProblem(blockDraft.points, 'This outline'); if (wrong) { useUi.getState().showToast(wrong.text); return; }
     const points = blockDraft.points.filter((p, i, l) => !i || Math.hypot(p.x - l[i - 1]!.x, p.y - l[i - 1]!.y) > 1e-6);
     if (blockDraft.phase) {
       set({ blockDraft: null });

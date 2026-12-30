@@ -5,12 +5,13 @@
 import { exactly } from './decisionMarks.ts';
 import { cellPolygon, layOver, stillFit, type HandLots } from '../generators/lots/hand.ts';
 import type { Cell } from '../generators/lots/edit.ts';
-import type { KeptDesign } from './acceptedDesigns.ts';
+import { holds, rulesMark, type KeptDesign } from './acceptedDesigns.ts';
 import { acceptedOn, type AcceptedLot } from './lotEdits.ts';
 import type { Measures } from '../core/scenarios.ts';
 import { measuresOf } from './measures.ts';
 import { bufferLine, lineLength, bounds, despike, centroid, closestOnSegment, difference, intersection, labelPoint, offset, pointInPolygon, polygon, polygonArea, pt, signedArea, totalArea, union, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import { isLine } from '../geometry/width.ts';
+import { requireSound } from '../geometry/outline.ts';
 import { PENDING, DEFAULT_OPEN_SPACE_PARAMS, lotSteps, LotCache, MIX_GAP, type Lot, type LotInput, type LotLineOverride, type LotResult, type LotStep, type MixBasis, type MixRow, type Typology } from '../generators/lots/index.ts';
 import { measureLots, type LotShape } from '../generators/lots/index.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE, UNREACHED_LAND } from '../generators/lots/index.ts';
@@ -129,7 +130,11 @@ export function surveyGeneratorInputs(survey: SurveyReviewState | null | undefin
 }
 
 export function computeRoads(q: RoadsRequest): RoadResult {
+  requireSound(q.site.outer);
   const rules = loadCombined(q.binding.presetIds);
+  // Said before the streets are drawn, with the street named: the rule engine can only say that no rule applies.
+  const unknown = rules.rules.has('road.row.width') && q.streets.find((l) => !resolveIfApplicable(rules, 'road.row.width', { roadClass: l.roadClass }, { settings: q.binding.settings, overrides: q.binding.overrides }));
+  if (unknown) throw new Error(`The loaded rules have nothing for one of its street types: street ${unknown.id} is of the type "${unknown.roadClass}". Choose another type for it, or load rules that cover it.`);
   return generateRoads({
     site: q.site,
     centrelines: q.streets,
@@ -225,6 +230,8 @@ export interface FabricRequest {
   as?: Pick<FabricResult, 'lots' | 'remnants' | 'lanes' | 'walkways' | 'openSpace'> & { /** Lots shaped by hand still lie over it. */ hand?: true };
   /** Layouts of a block the person chose, put back where the land is as it was (heldDesigns.ts). */
   designs?: readonly KeptDesign[];
+  /** Those the project lists that still answer what is asked, and whose lots are not to hand: their land is laid out again, and that is said. */
+  unheld?: readonly string[];
   /** 'defer' gives a first layout at once, leaving the leftover search to a second run (LotInput.leftovers, SPEC Phase 14). */
   leftovers?: LotInput['leftovers'];
   /** Finish only this share of the blocks: one worker's part of the second run (LotInput.share). */
@@ -318,6 +325,8 @@ export interface FabricResult {
   maxMixGap: number;
   /** The chosen layouts this plan shows, as they were chosen. */
   designs?: KeptDesign[];
+  /** Chosen layouts whose lots were not to hand, so their land was laid out again. */
+  unheld?: string[];
   /** Lot blocks with a mix of their own: asked against drawn, by block. */
   blockMix?: Record<string, MixReport>;
   metrics: { lots: number; units: number; lotBlockArea: number; lotArea: number; unitsPerHa: number; relief: number; action: number };
@@ -436,6 +445,10 @@ const BLOCK_SQUARE = 0.03;
 /** The same where it takes the rest of its street block, whose streets give it its shape. A design setting. */
 const BLOCK_WHOLE = 0.15;
 
+const UNHELD = 'The lots of a block layout you chose are not in this project, so that land was laid out again and can differ.';
+/** A plan that says which chosen layouts could not be put back because their lots are not in the project, and only those. */
+export const sayUnheld = ({ unheld: _, notes, ...r }: FabricResult, ids: readonly string[]): FabricResult => ({ ...r, notes: [...notes.filter((n) => n !== UNHELD), ...ids.map(() => UNHELD).slice(0, 1)], ...(ids.length ? { unheld: [...ids] } : {}) });
+
 export function computeFabric(q: FabricRequest, cache?: LotCache): FabricResult {
   const it = fabricSteps(q, cache);
   for (;;) { const s = it.next(); if (s.done) return s.value; }
@@ -446,6 +459,8 @@ export function computeFabric(q: FabricRequest, cache?: LotCache): FabricResult 
  * for a newer request, and keeps finished blocks in `cache` for the next run.
  */
 export function* fabricSteps(q: FabricRequest, cache?: LotCache): Generator<LotStep, FabricResult, void> {
+  const { unheld, ...ask } = q;
+  if (unheld?.length) return sayUnheld(yield* fabricSteps(ask, cache), unheld);
   const { hand, ...plain } = q;
   if (!hand?.cells.length) return (yield* layoutSteps(plain, cache))!;
   // The edited lots lie over the plan they were edited on. Where that plan has changed, they are held as fixed land and
@@ -1383,6 +1398,7 @@ export const blockJobsOf = (doc: Doc): BlockJob[] => [...walk(doc.zones)].filter
 export const LAID_OUT: readonly (string | undefined)[] = ['lot_fabric', 'surface_parking', 'open_space'];
 /** What the lots of a project are cut from, on streets already drawn. The one place it is put together (SPEC 26.13). `designs`: chosen layouts to put back. */
 export function fabricAsked(doc: Doc, roads: RoadResult, blocks: readonly BlockJob[], designs: Pick<FabricRequest, 'designs'> = {}): FabricRequest {
+  const had = new Set((designs.designs ?? []).map((d) => d.id)), rules = doc.designs.length ? rulesMark(doc) : '', unheld = doc.designs.filter((d) => !had.has(d.id) && holds(doc, d, rules)).map((d) => d.id);
   const sv = surveyGeneratorInputs(doc.survey, fixedStreetClass(doc)), mixes = heldMixes(doc);
   return {
     blocks: blocks.filter((b) => LAID_OUT.includes(b.program)),
@@ -1397,7 +1413,7 @@ export function fabricAsked(doc: Doc, roads: RoadResult, blocks: readonly BlockJ
     principles: buildPrinciples(doc, roads),
     exclusions: sv.exclusions, buildingKeepClear: sv.buildingKeepClear, parkingExclusions: sv.parkingExclusions,
     lotLineOverrides: doc.lotLineRoles, hand: doc.handLots, accepted: doc.acceptedLots,
-    ...designs,
+    ...designs, ...(unheld.length ? { unheld } : {}),
     access: usable(doc.accessPoints), ...(mixes.length ? { areaMixes: mixes } : {}),
   };
 }

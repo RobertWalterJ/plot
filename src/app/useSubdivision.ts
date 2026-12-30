@@ -1,6 +1,7 @@
 import { asDrawn } from './decisionMarks.ts';
 import { useEffect, useMemo, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
+import { outlineProblem } from '../geometry/outline.ts';
 import { DEFAULTS } from './defaults.ts';
 import { holds, rulesMark } from './acceptedDesigns.ts';
 import type { Doc } from './docmodel.ts';
@@ -57,6 +58,13 @@ export function useSubdivision() {
   useEffect(() => {
     const r = roadsRunner.current;
     const st = useStore.getState();
+    // Nothing is laid out, measured or exported on a site that is not one piece of land. While a corner is being dragged the plan before it stays on show.
+    const wrong = on && ring.length > 2 ? outlineProblem(ring) : null;
+    if (wrong) {
+      r.cancel();
+      st.setSub({ status: 'error', error: wrong.text, fabricStatus: 'error', roadsDue: false, progress: undefined, ...(live ? {} : { roads: undefined, fabric: undefined, fabricStale: false, planKeys: {} }) });
+      return;
+    }
     if (!on || ring.length < 3 || polygonArea(polygon(ring)) < 1) {
       r.cancel();
       if (on) st.setSub({ status: 'idle', roads: undefined, fabric: undefined, fabricStatus: 'idle', roadsDue: false });

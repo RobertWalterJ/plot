@@ -75,6 +75,6 @@ const placeOf = (p: Polygon): Pick<PlanFault, 'at' | 'ring'> => { const ring = p
  */
 export function faultsOnPlan(doc: Doc, roads: Roads, f: Laid): PlanFaults {
   const pieces = landOf(doc, roads, f), c = landCheck([polygon([...doc.boundary])], pieces), shown = (x: LandCheck['faults'][number]) => x.kind === 'broken' || x.width >= LISTED, seen = c.faults.filter(shown), thin = c.faults.filter((x) => !shown(x));
-  const title = (x: LandCheck['faults'][number]) => { const n = x.of.map((i) => pieces[i]!.name); return x.kind === 'overlap' ? `${n[0]} and ${n[1]} overlap` : x.kind === 'outside' ? `${n.join(' and ')}: outside the site` : x.kind === 'broken' ? `${n[0] ?? 'The site'}: its outline is not a shape` : x.kind === 'crossed' ? `${n[0]}: its outline crosses itself` : 'Land left out of the plan'; };
+  const title = (x: LandCheck['faults'][number]) => { const n = x.of.map((i) => pieces[i]!.name); return x.kind === 'overlap' ? `${n[0]} and ${n[1]} overlap` : x.kind === 'outside' ? `${n.join(' and ')}: outside the site` : x.kind === 'broken' ? `${n[0] ?? 'The site'}: its outline is not a shape` : x.kind === 'crossed' ? `${n[0] ?? 'The site'}: its outline crosses itself` : 'Land left out of the plan'; };
   return { faults: seen.map((x) => ({ kind: x.kind, title: title(x), area: x.area, ...placeOf(x.polygon) })), thin: { count: thin.length, area: thin.reduce((s, x) => s + x.area, 0) }, rounding: c.rounding };
 }

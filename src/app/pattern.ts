@@ -14,6 +14,7 @@ import { KEPT, keptAreas, layoutAroundKept, shortEnds, type KeptLayout, type Kep
 import { DEFAULT_OPEN_SPACE_PARAMS, designLotDepth } from '../generators/lots/index.ts';
 import { constraintInputs } from '../survey/checks.ts';
 import { filletPolyline } from '../geometry/alignment.ts';
+import { requireSound } from '../geometry/outline.ts';
 import { lineLength } from '../geometry/index.ts';
 import { resolve, resolveIfApplicable, type LoadedRuleset } from '../rules/index.ts';
 import { HOUSE_STYLES, LAYOUT_DEFAULTS, type HouseStyle, type PatternPreset } from '../principles/presets.ts';
@@ -96,6 +97,7 @@ export const houseStyleOf = (doc: Pick<Doc, 'lotMix' | 'principles'>): string | 
 
 /** A grid proposal as editable streets, with fresh ids so it can be added to existing streets. */
 export function gridStreets(boundary: readonly Pt[], g: Principles['grid'], roadClass: string): Street[] {
+  requireSound(boundary);
   if (boundary.length < 3) return [];
   return proposeGrid({ site: polygon([...boundary]), spacing: [g.spacingX, g.spacingY], angle: g.angle, roadClass })
     .map((c) => ({ id: newId('s'), points: c.points, roadClass: c.roadClass }));
@@ -338,6 +340,7 @@ export function joinBeside(doc: ProposeDoc, edge: LandEdge, rules: LoadedRuleset
  * lays out the one area between kept streets that the point is in, and leaves everything outside it alone.
  */
 export function curvedStreets(own: ProposeDoc, p: PatternPreset, rules: LoadedRuleset, classes: readonly string[], parentId?: string, only?: Pt): Proposed {
+  requireSound(own.boundary);
   const asks = (own.planned ?? []).filter((b) => b.keep && b.round?.length);
   if (!asks.length || p.streets.kind === 'crescent') return laidStreets(own, p, rules, classes, parentId, only);
   return forProgramme(own, asks, (doc) => laidStreets(doc, p, rules, classes, parentId, only), rules, classes, pickClass(p.curve?.roadClasses.local ?? ['local'], classes));

@@ -7,7 +7,7 @@ import { bounds, difference, intersection, offset, polygonArea, totalArea, type 
 import { gapsFilled, worsened, wrongsOf, type LandPiece, type Wrongs } from '../geometry/landCheck.ts';
 import { undecided } from '../generators/lots/hand.ts';
 import type { KeptDesign } from './acceptedDesigns.ts';
-import { computeFabric, type FabricRequest, type FabricResult } from './subdivide.ts';
+import { computeFabric, sayUnheld, type FabricRequest, type FabricResult } from './subdivide.ts';
 
 /** Drawing tolerance: land that changes less than this is the same land (m2). */
 export const SAME = 2;
@@ -82,12 +82,14 @@ function stands(request: FabricRequest, base: Whole, d: KeptDesign): boolean {
 }
 
 /** A finished layout with the chosen layouts of its blocks put back. One whose land has changed is left out, and is then listed for the person (acceptedDesigns.ts). */
-export function holdDesigns(q: FabricRequest, laid: FabricResult): FabricResult {
-  const { designs, hand, ...rest } = q; if (!designs?.length) return laid;
+export function holdDesigns(q: FabricRequest, plan: FabricResult): FabricResult {
+  const { designs, hand, ...given } = q; if (!designs?.length) return plan;
+  // One whose lots came with the request is not among those missing.
+  const sent = new Set(designs.map((d) => d.id)), { unheld: listed = [], ...rest } = given, unheld = listed.filter((id) => !sent.has(id)), laid = listed.length ? sayUnheld(plan, unheld) : plan;
   let all: Whole = laid; const kept: KeptDesign[] = [];
   for (const d of designs) { const next = stands(rest, all, d) ? compose(rest, all, d, true) : null; if (next) { all = next; kept.push(d); } }
   // The plan sent here has no lots shaped by hand on it, where there are designs: they go over whatever comes out.
-  const finish = (w: Whole): FabricResult => { const { lots, remnants, lanes, walkways, openSpace } = w; return computeFabric({ ...rest, ...(hand ? { hand } : {}), as: { lots, remnants, lanes, walkways, openSpace, ...(hand ? { hand: true as const } : {}) } }); };
+  const finish = (w: Whole): FabricResult => { const { lots, remnants, lanes, walkways, openSpace } = w; return computeFabric({ ...rest, ...(unheld.length ? { unheld } : {}), ...(hand ? { hand } : {}), as: { lots, remnants, lanes, walkways, openSpace, ...(hand ? { hand: true as const } : {}) } }); };
   if (!kept.length) return hand?.cells.length ? finish(laid) : laid;
   // What is shown is the finished plan, so that is what is looked at. Lots shaped by hand can still part it where the block they were
   // drawn on has changed. If the plan is right without the chosen layouts, they give way and are listed; if not, they are not the cause.

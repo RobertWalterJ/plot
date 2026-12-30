@@ -1,4 +1,5 @@
 import { polygon, polygonArea, type Pt } from '../geometry/index.ts';
+import { outlineProblem } from '../geometry/outline.ts';
 import { HIERARCHY } from '../principles/hierarchy.ts';
 import type { PatternPreset } from '../principles/presets.ts';
 import { curvedStreets, type ProposeDoc } from './pattern.ts';
@@ -13,6 +14,8 @@ const runner = createRunner();
  * to use; a newer request stops the one running. A small site is drawn at once. True when the answer is still to come.
  */
 export function drawStreets(doc: ProposeDoc, preset: PatternPreset, presetIds: string[], parentId: string | undefined, only: Pt | undefined, onDrawn: (r: Drawn) => void, onError: (message: string) => void): boolean {
+  const wrong = doc.boundary.length ? outlineProblem(doc.boundary) : null;
+  if (wrong) { runner.cancel(); onError(wrong.text); return false; }
   if (typeof Worker === 'undefined' || doc.boundary.length < 3 || polygonArea(polygon([...doc.boundary])) <= HIERARCHY.largeSite) {
     runner.cancel();
     onDrawn(curvedStreets(doc, preset, loadCombined(presetIds), roadClasses(presetIds), parentId, only));

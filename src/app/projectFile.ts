@@ -3,6 +3,7 @@
  * themselves. Browser storage holds only what is open now, on this computer, so the file is how work is kept and passed on.
  */
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate';
+import { outlineProblem, placeProblem } from '../geometry/outline.ts';
 import { DEFAULTS } from './defaults.ts';
 import { problemsOf, RULESET_KINDS, type CustomEntry } from './customRulesets.ts';
 import { migrateDoc, type Doc } from './docmodel.ts';
@@ -47,16 +48,28 @@ function written(s: SavedScenario): Partial<SavedScenario> {
   return { ...(typeof s.note === 'string' ? { note: s.note } : {}), ...(typeof s.from === 'string' ? { from: s.from } : {}), ...(s.exports && typeof s.exports === 'object' ? { exports: mergeExportSettings(s.exports) } : {}) };
 }
 
+/**
+ * Why a plan cannot be read at all: a corner or a point of a street with no position, or land no plan can lie on. An outline that crosses
+ * itself is not among them: the project opens, says so, and waits to be mended.
+ */
+function unreadable(doc: Partial<Doc>): string | null {
+  const ring = Array.isArray(doc.boundary) ? doc.boundary : [], streets = Array.isArray(doc.streets) ? doc.streets : [];
+  return (ring.length ? placeProblem(ring, 'The site outline') : null)?.text ?? streets.flatMap((s, i) => (Array.isArray(s?.points) && s.points.length ? [placeProblem(s.points, `Street ${i + 1}`, 'point')] : [])).find((p) => p)?.text ?? null;
+}
+
 /** Reads a project file. Throws with a plain message where it is not one. */
 export function readProject(text: string): ProjectFile {
   let raw: { mark?: unknown; plan?: unknown; results?: unknown; finished?: unknown; levels?: unknown; format?: unknown; v?: unknown; doc?: unknown; scenarios?: unknown; scenariosMark?: unknown; goals?: unknown; sheets?: unknown; rulesets?: unknown } | null;
   try { raw = JSON.parse(text); } catch { throw new Error('This file is not a Plot project: it could not be read.'); }
   if (!raw || typeof raw !== 'object' || raw.format !== FORMAT || !raw.doc || typeof raw.doc !== 'object') throw new Error('This file is not a Plot project.');
   if (typeof raw.v !== 'number' || raw.v > VERSION) throw new Error('This project was saved by a newer version of Plot. Reload Plot and try again.');
-  const notes: string[] = [], list = (x: unknown) => (Array.isArray(x) ? x : []);
+  const notes: string[] = [], list = (x: unknown) => (Array.isArray(x) ? x : []), bad = unreadable(raw.doc as Partial<Doc>);
+  if (bad) throw new Error(`This project cannot be opened. ${bad} The file is damaged or was changed outside Plot.`);
   const doc = migrateDoc(raw.doc as Partial<Doc>);
   const lost = list((raw.doc as Partial<Doc>).planned).length - doc.planned.length;
   if (lost > 0) notes.push(`${lost} ${lost === 1 ? 'block' : 'blocks'} in the file could not be read.`);
+  const crossed = doc.boundary.length ? outlineProblem(doc.boundary) : null;
+  if (crossed) notes.push(`${crossed.text} No plan is laid out until then.`);
   let kept: unknown[] = list(raw.results), lists: Uint8Array[] | undefined;
   const widen = (t: string) => gunzipSync(strToU8(atob(t), true)), levels = raw.levels as { table?: ListEntry[]; bytes?: string } | undefined;
   try { if (typeof levels?.bytes === 'string' && Array.isArray(levels.table)) lists = readLists(levels.table, widen(levels.bytes)); if (typeof raw.finished === 'string') kept = list(JSON.parse(strFromU8(widen(raw.finished)))); } catch { /* The plan is laid out again, with a note. */ }
@@ -70,7 +83,9 @@ export function readProject(text: string): ProjectFile {
   if (!plan && raw.plan) notes.push(own ? 'The finished plan in the file could not be read, so it is laid out again.' : 'The project was changed outside Plot, so it is laid out again.');
   // Figures and finished plans saved with a scenario count only for the scenario as it was saved.
   const same = raw.scenariosMark === markOf(JSON.stringify(raw.scenarios));
-  const scenarios = list(raw.scenarios).filter((s): s is SavedScenario => !!s && typeof s.id === 'string' && typeof s.name === 'string' && typeof s.savedAt === 'string' && !!s.snapshot && typeof s.snapshot === 'object').map((s) => ({ id: s.id, name: s.name, savedAt: s.savedAt, snapshot: migrateDoc(s.snapshot), ...written(s), ...(same ? carried(s) : {}) }));
+  const scenarios = list(raw.scenarios).filter((s): s is SavedScenario => !!s && typeof s.id === 'string' && typeof s.name === 'string' && typeof s.savedAt === 'string' && !!s.snapshot && typeof s.snapshot === 'object' && !unreadable(s.snapshot)).map((s) => ({ id: s.id, name: s.name, savedAt: s.savedAt, snapshot: migrateDoc(s.snapshot), ...written(s), ...(same ? carried(s) : {}) }));
+  const gone = list(raw.scenarios).length - scenarios.length;
+  if (gone > 0) notes.push(`${gone} ${gone === 1 ? 'version' : 'versions'} in the file could not be read.`);
   const rulesets = list(raw.rulesets).filter((c): c is CustomEntry => !!c && typeof c.id === 'string' && RULESET_KINDS.includes(c.kind) && !problemsOf(c.ruleset).length).map((c) => ({ id: c.id, kind: c.kind, ruleset: c.ruleset, rev: 1 }));
   if (rulesets.length < list(raw.rulesets).length) notes.push('A ruleset in the file does not load, so its rules are left out.');
   return { doc, scenarios, rulesets, results, plan, notes, goals: cleanGoals(raw.goals), sheets: raw.sheets && typeof raw.sheets === 'object' ? mergeExportSettings(raw.sheets) : null };

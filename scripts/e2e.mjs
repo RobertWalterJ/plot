@@ -1507,6 +1507,17 @@ try {
       check(/rules have nothing for one of its street/.test(await pg.getByTestId('plan-error').textContent()), 'a plan that cannot be laid out says so, with the reason');
       await ctx.close();
     }
+    // A project kept earlier whose site crosses itself: it opens, says so, and no plan is made or exported until it is mended.
+    {
+      const { ctx, pg } = await withProject([], { boundary: [[0, 0], [300, 200], [300, 0], [0, 200]].map(([x, y]) => ({ x, y })), streets: [{ id: 'x1', points: [{ x: 0, y: 100 }, { x: 300, y: 100 }], roadClass: 'minor-local' }] });
+      await pg.getByTestId('plan-failed').waitFor({ timeout: 30000 });
+      await pg.getByTestId('strip-open-check').click();
+      check(/site outline crosses itself: the side from corner 1 to corner 2 crosses/.test(await pg.getByTestId('plan-error').textContent()), 'a site that crosses itself is named, with the sides');
+      check((await pg.getByTestId('strip-lots').count()) === 0, 'and no plan is laid out on it');
+      await pg.getByTestId('step-6').click();
+      check(await pg.getByTestId('export-menu').isDisabled(), 'nor exported');
+      await ctx.close();
+    }
     // Two streets the person fixed that run together at a point: Plot leaves them, and the tip between them is the person's to decide.
     {
       const wedge = [

@@ -33,6 +33,8 @@ export function landCheck(site: readonly Polygon[], pieces: readonly LandPiece[]
   } };
   const unread = (polygon: Polygon, of: number[]) => faults.push({ kind: 'broken', polygon, area: 0, width: 0, of });
   const ground = site.filter((p) => readable(p) || (unread(p, []), false));
+  // A site that crosses itself has an area that is not the land inside it, so nothing measured against it can be trusted.
+  for (const p of ground) note('crossed', misread(p), []);
   const all = pieces.map((p, i) => (readable(p.polygon) ? p.polygon : (unread(p.polygon, [i]), null))), whole = all.filter((p) => p !== null), box = all.map((p) => p && bounds(p.outer));
   all.forEach((p, i) => { if (!p) return; note('crossed', misread(p), [i]); if (isLine(p)) { rounding.strips++; rounding.area += polygonArea(p); rounding.width = Math.max(rounding.width, widest(p)); } });
   // Each pair whose boxes meet, found by sweeping from the left.
@@ -53,11 +55,11 @@ export function landCheck(site: readonly Polygon[], pieces: readonly LandPiece[]
  * What is wrong with a division of land, by kind and by place, so that a later one can be held against it. An overlap is kept
  * by the sorts of land that meet in it, and by how many deep it is.
  */
-export interface Wrongs { gap: Polygon[]; outside: Polygon[]; crossed: Polygon[]; overlap: Map<string, Polygon[]>; /** Land under three pieces or more, four or more, and so on. */ deep: Polygon[][]; broken: Map<string, Polygon> }
+export interface Wrongs { gap: Polygon[]; outside: Polygon[]; crossed: Polygon[]; overlap: Map<string, Polygon[]>; /** Land under three pieces or more, four or more, and so on. */ deep: Polygon[][]; /** Those no area can be read from, by sort and shape: two alike are two. */ broken: Map<string, Polygon[]> }
 export function wrongsOf(site: readonly Polygon[], pieces: readonly LandPiece[]): Wrongs {
   const out: Wrongs = { gap: [], outside: [], crossed: [], overlap: new Map(), deep: [], broken: new Map() }, met = new Set<number>();
   for (const f of landCheck(site, pieces).faults) {
-    if (f.kind === 'broken') out.broken.set(JSON.stringify([f.of.map((i) => pieces[i]!.sort ?? ''), f.polygon]), f.polygon);
+    if (f.kind === 'broken') { const k = JSON.stringify([f.of.map((i) => pieces[i]!.sort ?? ''), f.polygon]); out.broken.set(k, [...(out.broken.get(k) ?? []), f.polygon]); }
     else if (f.kind === 'overlap') { const k = f.of.map((i) => pieces[i]!.sort ?? '').sort().join(' + '); out.overlap.set(k, [...(out.overlap.get(k) ?? []), f.polygon]); f.of.forEach((i) => met.add(i)); }
     else out[f.kind].push(f.polygon);
   }
@@ -81,7 +83,7 @@ export const gapsFilled = (w: Wrongs, land: readonly Polygon[]): Wrongs => ({ ..
 export function worsened(now: Wrongs, ...before: readonly Wrongs[]): { kind: LandFaultKind; polygon: Polygon }[] {
   const out: { kind: LandFaultKind; polygon: Polygon }[] = [];
   const beyond = (kind: LandFaultKind, ps: readonly Polygon[] | undefined, known: readonly Polygon[]) => { if (ps?.length) for (const p of known.length ? difference(ps, known) : ps) for (const polygon of widePlaces(p).places) if (kind !== 'gap' || polygonArea(polygon) > DROPPED) out.push({ kind, polygon }); };
-  for (const [k, polygon] of now.broken) if (!before.some((w) => w.broken.has(k))) out.push({ kind: 'broken', polygon });
+  for (const [k, ps] of now.broken) for (const polygon of ps.slice(Math.max(0, ...before.map((w) => w.broken.get(k)?.length ?? 0)))) out.push({ kind: 'broken', polygon });
   for (const kind of ['crossed', 'outside', 'gap'] as const) beyond(kind, now[kind], before.flatMap((w) => w[kind]));
   for (const [sorts, ps] of now.overlap) beyond('overlap', ps, before.flatMap((w) => w.overlap.get(sorts) ?? []));
   now.deep.forEach((ps, n) => beyond('overlap', ps, before.flatMap((w) => w.deep[n] ?? [])));

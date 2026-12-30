@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { polygon, polygonArea } from '../geometry/index.ts';
+import { outlineProblem } from '../geometry/outline.ts';
 import { DEFAULTS } from './defaults.ts';
 import { defaultPresetIds } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
@@ -23,6 +24,8 @@ export function useParking() {
 
   useEffect(() => {
     const r = runner.current, mine = ++change.current;
+    const wrong = on && ring.length > 2 ? outlineProblem(ring) : null;
+    if (wrong) { r.cancel(); setGen({ status: 'error', error: wrong.text }); return; }
     if (!on || ring.length < 3 || polygonArea(polygon(ring)) < 1) {
       r.cancel();
       if (on) setGen({ status: 'idle' });

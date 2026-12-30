@@ -71,7 +71,8 @@ describe('an outline that is not a shape', () => {
     const wrong = { outer: [pt(0, 0), pt(600, 0), pt(600, 20), pt(300, 20), pt(300.1, 20.1), pt(300, 20.1), pt(300.1, 20), pt(0, 20)], holes: [] }, c = landCheck([rect(0, 0, 600, 20)], [{ name: '', polygon: wrong }]).faults;
     expect(c.some((f) => f.kind === 'crossed' && f.area > 0.001 && f.area < 0.01)).toBe(true);
     const twice = { outer: [pt(0, 0), pt(60, 0), pt(60, 20), pt(10, 20), pt(10, 5), pt(12, 5), pt(12, 25), pt(0, 25)], holes: [] };
-    expect(landCheck([twice], [{ name: '', polygon: twice }]).faults.map((f) => [f.kind, Math.round(f.area)])).toEqual([['crossed', 30]]);
+    // The site and the piece on it are each named: until 2026-12-30 the site was passed over.
+    expect(landCheck([twice], [{ name: '', polygon: twice }]).faults.map((f) => [f.kind, Math.round(f.area), f.of])).toEqual([['crossed', 30, []], ['crossed', 30, [0]]]);
     // A hole outside its outline is land taken off that was never there.
     expect(landCheck([rect(0, 0, 60, 20)], [{ name: '', polygon: { outer: rect(0, 0, 60, 20).outer, holes: [[...rect(100, 0, 110, 10).outer].reverse()] } }]).faults[0]!.kind).toBe('crossed');
   });

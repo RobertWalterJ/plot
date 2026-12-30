@@ -1,6 +1,6 @@
 # Roadmap and deficiency register
 
-Updated 2026-12-29. The register says what is wrong or missing today. The roadmap says what comes next. Layout cases with drawings are in [open-issues.md](open-issues.md), and longer notes on each capability in [planned-work.md](planned-work.md).
+Updated 2026-12-30. The register says what is wrong or missing today. The roadmap says what comes next. Layout cases with drawings are in [open-issues.md](open-issues.md), and longer notes on each capability in [planned-work.md](planned-work.md).
 
 ## How the register is used
 
@@ -37,7 +37,7 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | C20 | A housing block beside a park gets no path into it. The walk is measured by the street from the middle of the block, so homes touching a park can count as too far from one | Open. Propose a path where a housing block shares a side with a park, in E3 |
 | C21 | Two fixed blocks could lie over each other, and a block drawn round a fixed one took its land, with nothing said. The totals still balanced | Fixed 2026-12-29 (SPEC 26.14). Overlaps, gaps and land outside the site are named on Check. Drawing round a block is refused. Nothing is mended |
 | C22 | A redesign was joined to the plan if the total area agreed, so an overlap and a gap of one size passed | Fixed 2026-12-29 (SPEC 26.14). Each place is checked. The first fix let a gap take the place of an overlap; now each kind of fault is held apart, and the finished plan is checked too |
-| C23 | **The plan depends on where the site is and which corner its outline starts from.** On an invented 32 ha site of 485 lots, moving everything gave 479 to 512 with nothing else changed, and moving it 1 mm gave 497. Settling the even choice at rounded corners narrowed that to 499 to 510, but cost plans elsewhere (SPEC 26.12). On another, moving it 100 m left 0.47 ha with no lot where there was none | Open, G0-B. A deficiency to remove, not a margin to accept. Until then it says how much of a difference between two plans means nothing |
+| C23 | **The plan depends on where the site is and which corner its outline starts from.** On an invented 32 ha site of 485 lots, moving everything gave 479 to 512 with nothing else changed, and moving it 1 mm gave 497. Settling the even choice at rounded corners narrowed that to 499 to 510, but cost plans elsewhere (SPEC 26.12). On another, moving it 100 m left 0.47 ha with no lot where there was none **Turning matters more:** a quarter turn took an invented 9.2 ha site from 171 lots on 7 streets to 111 on 3, one of 11.5 ha from 164 to 146, and one with fixed streets from 46 to 44 | Open, G0-B. A deficiency to remove, not a margin to accept. Until then it says how much of a difference between two plans means nothing |
 | C28 | A home can face a road outside with no rear lane behind it, which the plan's own rule forbids. It depends on where a block face ends on a rounded corner, which is an even choice | Open, G0-B. Not on the test sites as they stand. Moving one of them 10 m brings it out, and Chrome showed it before 2026-12-29 |
 | C29 | The check on the land passed a real pocket at the end of a long hair as rounding, and an outline with two corners as sound. The generator dropped land by the same measure | Fixed 2026-12-29 (SPEC 26.14). The widest place decides |
 | C30 | The shared sine and cosine were wrong past the range of a layout, and stood in for the built-in ones everywhere | Fixed 2026-12-29 (SPEC 26.12). Past the range the engine's own answer. No layout reached it |
@@ -48,6 +48,10 @@ Updated 2026-12-29. The register says what is wrong or missing today. The roadma
 | C35 | Blocks with a use but no lots, such as parking or a pond drawn as a program, have a line in the schedule and no block number on the drawing | Open, M2 |
 | C36 | Whether land kept open, such as natural heritage, counts in the net developable area | Open, a planning definition. It counts today |
 | C37 | A redesign could be taken up with a new street, or its corner, over a block the person fixed. On an invented site the corner took 13.7 m² of a park. The straight line of the street was tested, not the street as built | Fixed 2026-12-29 (SPEC 26.14). Tested as built, before it is offered |
+| C38 | A site that crosses itself was accepted when drawn, dragged or opened, laid out, measured on an area that is not the land inside it, and called sound. On an invented site the figures disagreed by 4.6 ha | Fixed 2026-12-30 (SPEC 26.14). One test for every outline. Refused where it comes in, named where it is already in a project, and nothing is laid out or exported on it |
+| C39 | A project file with a position missing, a street of an unknown type, or coordinates in the wrong units opened, and the layout then failed inside a library or ran out of memory. A second piece with no shape was not seen beside one exactly like it | Fixed 2026-12-30 (SPEC 26.14) |
+| C40 | **A chosen block layout is not in the project, only in its finished plan.** Where that is missing the block is laid out again: on an invented site a layout of 31 lots came back as 34 | Part fixed 2026-12-30: it is now said, with the true reason. Keeping the lots in the project is a condition for completing G0-B |
+| C41 | Land in lots far deeper than wanted counts as used in the figures and the lot checks, and as land with no use when a redesign is judged. On an invented site 23 lots past 60 m passed, 8 of them with no note | Open, G0-B, one evaluator |
 | C24 | A changed rule or preference lays out a chosen design again, where it should keep the design and list what it no longer meets | Open, G0-B (SPEC 26.9). One evaluator, on the finished plan as it is stored now, with no second plan model |
 | C25 | A redesign is offered when it reduces the leftover piece it was asked about. The whole block and what is asked of it should decide | Open, G0-B. Held back until C23 is measured |
 | C26 | A rear lane that met another at a slant shaved a sliver off the block behind it | Fixed 2026-12-29 (SPEC 26.14) |
@@ -117,11 +121,21 @@ A layout the person prefers to Plot's is kept as a case in [open-issues.md](open
 | **M1. Safe to hand over** (built 2026-12-29) | Project list, smaller files, ties broken the same way in both engines on eight of nine test sites | E4, first part: townhouse blocks of any shape. The programme beside each arrangement. Blocks that adapt. A trial that moves a street |
 | **G0-A. Sound land and repeatable plans** (built 2026-12-29) | Land that does not add up is named. Drawing round a block is refused | One plan in every engine tested. Experiments that fail when a run is missing |
 | **G0-A, corrections** (built 2026-12-29) | One account of the land. Every schedule agrees with the check | One rule for new faults, by kind and place. The widest place decides what is rounding. C29 to C33, C37 |
-| **G0-B. Stable plans and one judge** (after review) | A chosen design is kept and judged again when a rule changes | C23 on nine sites and ten forms of each; C24; C25; P15; a table of times |
+| **G0-A, second corrections** (built 2026-12-30) | An unsound site or project file is refused or named, with the reason | C38, C39, first part of C40 |
+| **G0-B. Stable plans and one judge** (under way) | A chosen design is kept and judged again when a rule changes | C23 on nine sites and ten forms of each; C24; C25; C28; C34; C40; C41; P15; a table of times |
 | **M2. Clear to use** | A3 and the first part of A4. C16 | **E3**: the programme, lanes and the make-up of blocks enter the choice of streets, with small moves of streets inside that choice |
 | **M3. Release candidate** | A5, limits stated in the app, a fault report that sends no project data | E2, rest: move lanes and bent streets by request, compare a layout the person draws |
 
-**An engineering review came first (2026-12-29)** ([brief](../review/engineering-review-brief.md)). It led to G0, in two parts with a review after each. The review after G0-A asked for corrections before G0-B. G0-B, M2 and E3 wait for that.
+**An engineering review came first (2026-12-29)** ([brief](../review/engineering-review-brief.md)). It led to G0, in two parts with a review after each. The review after G0-A asked for corrections before G0-B.
+
+**The review after the corrections cleared G0-B (2026-12-30)**, once C38 to C40 were attended to. How G0-B is to be done:
+
+- **Repeatable and robust are two things.** The same input gives the same plan today. The same site written down another way does not. The cause is looked for where the first decision differs, in the order the plan is made. A threshold or a corner rule is not adjusted to make cases agree.
+- **Same problem, same plan.** Moving, turning, starting from another corner, or adding a corner along a straight side changes nothing about a complete planning problem. A real difference of place, direction, surroundings or requirement may change the plan, and stays.
+- **The whole plan is compared:** land, streets, housing, access, lot quality and what was asked for. Lot count alone decides nothing.
+- **A layout the planner chose is in the project**, and can be rebuilt without any stored calculation (C40). Older records that cannot be are named.
+- **One evaluator** for first layouts, alternatives, redesigns, chosen layouts, hand edits, statistics and exports. It holds apart a rule not met, a building that does not fit, a preference, land poorly used, and land not decided. A lot deeper than preferred is not faulty for that: its actual shortcomings are measured. Land does not become used by being put in a lot, a reserve or a block with nothing planned on it.
+- **E3 starts after G0-B is reviewed.**
 
 **Moving streets comes forward.** The trial in M1 settled two blocks with no added street, where adding one cost land. E3 chooses streets, so small moves belong inside it and not after it.
 

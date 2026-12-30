@@ -6,6 +6,7 @@ import { loadCombined } from './rulesets.ts';
 import { undecidedHomes } from './yieldRun.ts';
 import { phasingOf } from './blockPlanOf.ts';
 import { polygon } from '../geometry/index.ts';
+import { outlineProblem } from '../geometry/outline.ts';
 import type { ParkingLayout } from '../generators/parking/types.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import type { Doc } from './docmodel.ts';
@@ -22,7 +23,7 @@ import type { FabricResult } from './subdivide.ts';
 
 /** What can be exported from the current result, or null while there is nothing to draft. */
 export function exportSourceFrom(doc: Doc, roads: RoadResult | undefined, fabric: FabricResult | undefined, layout: ParkingLayout | null): ExportSource | null {
-  if (doc.boundary.length < 3) return null;
+  if (doc.boundary.length < 3 || outlineProblem(doc.boundary)) return null;
   // Sheet notes: survey items ignored in this layout, the single-access flag and, for a subdivision, the right-in, right-out only flag (SPEC 4.4).
   const notes = [...ignoredSheetNotes(doc.survey), ...(singleAccess(doc.accessPoints) ? [SINGLE_ACCESS_SHEET_NOTE] : []),
     ...(doc.mode === 'subdivision' && riroOnly(doc.accessPoints) ? [RIRO_ONLY_SHEET_NOTE] : [])];
@@ -59,6 +60,8 @@ export async function exportNow(kind: ExportKind | GisKind): Promise<string> {
   const s = useStore.getState();
   const layout = s.gen.result?.options[s.optionIndex] ?? null;
   const src = exportSourceFrom(s.doc, s.sub.roads, s.sub.fabric, layout);
+  const wrong = s.doc.boundary.length ? outlineProblem(s.doc.boundary) : null;
+  if (wrong) return `${wrong.text} There is no plan to export until it does not.`;
   if (layoutFailed(s)) return 'The layout could not be drawn, so there is no current plan to export.';
   if (!src) return 'Nothing to export yet. Load a site and wait for a layout.';
   if (kind === 'gpkg' || kind === 'shp' || kind === 'geojson-lonlat') {
