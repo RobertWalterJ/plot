@@ -2621,9 +2621,9 @@ These are the maintainer's decisions. Where an earlier passage says otherwise, t
 
 ### 27.A Land and lots
 - **A1. All land is allocated.** Plot never returns a plan with land that belongs to nothing, as a finished plan or as a draft. Every lot fronts a public street. A lot never takes land across a public lane. These are hard rules: a plan that breaks one is not scored.
-- **A2. Lot depth is a preference.** Each housing type has a least depth and a preferred depth. There is no greatest depth unless the planner fixes one. Ontario lot provisions set minimums; a deeper lot breaks no rule. A lot past its preferred depth scores worse, so Plot looks for a better arrangement. If none is found, the land goes to the lots and is shared out. The 45 m default and the half-depth grace (`design.lot.depthGrace`) no longer cause land to be refused.
+- **A2. Lot depth is a preference.** Each housing type has a least depth and a preferred depth. The least depth is a hard limit: the point below which the house and its setbacks cannot be kept. It is worked out from the house and the setbacks in force, not from a share of the preferred depth. Below it a lot is not viable under any circumstance. Between the least and the preferred depth, a lot shorter than preferred counts the same as a lot deeper than preferred by the same percentage. The 0.8 share and the 33 m lane depth now in use are Plot defaults and are shown as such. There is no greatest depth unless the planner fixes one. Ontario lot provisions set minimums; a deeper lot breaks no rule. A lot past its preferred depth scores worse, so Plot looks for a better arrangement. If none is found, the land goes to the lots and is shared out. The 45 m default and the half-depth grace (`design.lot.depthGrace`) no longer cause land to be refused.
 - **A2a. Split before sharing (added the same day).** A lot larger than preferred is first divided into two or more lots across its street front, where each part has the frontage and shape its type needs. A lot on two streets may be divided on either. Only what cannot be divided is shared out or left large, and the plan says why it could not be.
-- **A3. Sharing extra depth.** Every lot in the group grows by the same percentage of its preferred depth. Between two opposing rows this fixes the rear line, or the rear lane, at one position. Many lots a little deeper is preferred to a few much deeper. A plain deeper rear yard is preferred to an L-shape or a side strip.
+- **A3. Sharing extra depth.** Every lot in the group grows by the same percentage of its preferred depth. Between two opposing rows this fixes the rear line, or the rear lane, at one position. Many lots a little deeper is preferred to a few much deeper. (Proposed, not yet decided: a small move from the equal-percentage line, within a tolerance the planner sets, where it reaches a usable yard size the planner has stated.) A plain deeper rear yard is preferred to an L-shape or a side strip.
 - **A4. Judging a change.** A change is judged on the lots it touches, against each type's preferred size, and then checked against the whole plan for anything made worse. The whole-plan median and a whole-plan percentage are not used as triggers.
 - **A5. Lot size is the planner's variable.** Every dimensional setting carries its source: regulation, functional need, planner's instruction, design preference, or Plot default. Changing a preferred depth can change street spacing where streets are free.
 
@@ -2638,7 +2638,7 @@ These are the maintainer's decisions. Where an earlier passage says otherwise, t
 
 ### 27.D Optimisation
 - **D1. The standard.** For the planner's stated aim Plot returns the best plan it can prove, states how far that plan is from the best possible, and returns a different best plan when a variable changes.
-- **D2. Method.** Either/or choices (rows, lanes, streets, where a block goes) are listed and searched. Sliding choices (positions) are solved exactly. A floor is computed for each block before searching, and every plan reports its distance from the floor. A search limit is never reported as proof that no better plan exists; a plan with lots past preferred depth lists what was tried.
+- **D2. Method.** Either/or choices (rows, lanes, streets, where a block goes) are listed and searched. Sliding choices (positions) are solved exactly. A floor is computed for each block before searching, and every plan reports its distance from the floor. A search limit is never reported as proof that no better plan exists; a plan with lots past preferred depth lists what was tried. A benchmark for one family of arrangements does not certify a plan that may use others.
 - **D3. One loop.** Requirements, streets, blocks, lots, refinement, and back to streets, each returning its cost to the level above.
 - **D4. Grading and water in the loop.** Earth moved is a cost in street choice. A street pattern that traps water with no way out fails. Limits come only from loaded rule sets; where none is loaded the check reads "not checked".
 
@@ -2650,11 +2650,12 @@ These are the maintainer's decisions. Where an earlier passage says otherwise, t
 ### 27.F Conservation subdivision (adds to 6.3, 8 and 9)
 - **F1. Achieved or not.** The form is achieved when the open space share meets the target, the open land is in few connected pieces, every conservation block has public street frontage, and homes are grouped with a stated share of lots beside or facing the open land. Otherwise the plan is scored as conventional.
 - **F2. Premium.** Where achieved, each qualifying lot counts as 1 plus a premium in the saleable measure. The planner enters the premium with its source. Plot supplies none.
-- **F3. Break-even premium.** Plot reports the premium at which the conservation plan equals the conventional one: conventional yield divided by conservation yield, less 1.
+- **F3. Break-even premium.** Plot reports the premium at which the conservation plan equals the conventional one: the lots given up, divided by the lots that qualify for the premium. It is a sensitivity, never a market estimate.
 - **F4. Alert.** Plot runs both forms and alerts the planner when a large share of the site must stay open anyway, the conventional plan is inefficient, much of the street is over the grade limit, or the break-even premium is at or below the entered premium. The alert gives its reason and both sets of figures.
 
 ### 27.G Open
 - The default park tolerance (10% suggested, not decided).
+- Whether a stated yard size may move the rear line off equal percentage (A3).
 - Equal percentage for every lot is recommended, and not yet confirmed over giving larger products a larger share.
 - Alert thresholds and score weights.
 - Plans that change when a site is turned or nudged.
@@ -2663,8 +2664,8 @@ These are the maintainer's decisions. Where an earlier passage says otherwise, t
 | Part | State |
 |---|---|
 | A1 | On request only (26.19), not in the first layout and not switched on in the app |
-| A2 | In part. Long lots are no longer handed back (26.4). The 45 m default and the grace still limit how deep a row is cut |
-| A2a | In part. The first layout splits a lot with twice the frontage and area it needs (7.3), and 26.19 opens lots over 2.5 times the median. After both, 38 of the 73 lots over twice the median on the test sites still have street front enough for two |
+| A2 | In part. Long lots are no longer handed back (26.4). The 45 m default and the grace still limit how deep a row is cut, and where a rear lane may go. The cutter's least depth is the front and rear setbacks plus one building depth for every housing type (`design.gate.buildDepth`), not the type's own house. The block search uses 0.8 of the preferred depth. Shorter lots are not scored |
+| A2a | In part. The first layout splits a lot with twice the frontage and area it needs (7.3), and 26.19 opens lots over 2.5 times the median. After both, 38 of the 73 lots over twice the median on the test sites still have street front enough for two, and plain straight cuts would divide 15 of them |
 | A3, A4 | Not built. 26.19 still opens the largest lots by 2.5 times the median, and keeps a change by a 2% test on the whole plan |
 | A5 | Not built. The settings carry no source of this kind |
 | B1 | On request (26.19), at 10% |
