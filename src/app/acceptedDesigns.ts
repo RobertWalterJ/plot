@@ -8,6 +8,7 @@ import { textHash } from '../core/textHash.ts';
 import { walk } from '../core/zones.ts';
 import { labelPoint, pointInPolygon, polygon, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 import type { Typology } from '../generators/lots/index.ts';
+import { sanitisePlanned } from './brief.ts';
 import type { Doc } from './docmodel.ts';
 import { customEntries } from './rulesets.ts';
 import type { FabricResult } from './subdivide.ts';
@@ -71,10 +72,10 @@ export const rulesMark = (doc: Doc): string => { const by = [doc.zoningId]; retu
 /** Whether a choice was made under the rules as they are. The by-law was not in the mark before 2026-12-30, so an older one is read as it was written. */
 const sameRules = (doc: Doc, mark: string, now = rulesMark(doc)): boolean => mark === now || mark === textHash(JSON.stringify(cutBy(doc)));
 
-/** A mark of what is asked of one piece of land: its own mix of homes, its blocks and their settings, and its rules and lanes. */
+/** A mark of what is asked of one piece of land: its own mix of homes, its blocks and their settings, and its rules and lanes. Blocks are read as a saved file gives them back, so that the order their properties were written in is not a change. */
 export function askedMark(doc: Doc, land: readonly Ring[]): string {
   const ground = land.map((r) => polygon([...r])), on = (p: Pt) => ground.some((g) => pointInPolygon(p, g)), at = (p: Polygon) => labelPoint(p), by = <T,>(l: [Pt, T][]) => l.filter(([p]) => on(p)).sort(([a], [b]) => a.x - b.x || a.y - b.y).map(([, v]) => v);
-  return textHash(JSON.stringify([by(doc.areaMixes.map((m) => [m.at, [m.mix, m.lanes ?? null, m.rows ?? null]])), by(doc.planned.map((b) => [at(polygon([...b.ring])), b])), by([...walk(doc.zones)].filter((w) => w.node.kind === 'block').map((w) => [at(w.node.geometry), [w.node.program ?? null, w.node.rules ?? null, doc.principles.lanes.blocks[w.node.id] ?? null, doc.principles.lanes.rowBlocks[w.node.id] ?? null]]))]));
+  return textHash(JSON.stringify([by(doc.areaMixes.map((m) => [m.at, [m.mix, m.lanes ?? null, m.rows ?? null]])), by(sanitisePlanned(doc.planned).map((b) => [at(polygon([...b.ring])), b])), by([...walk(doc.zones)].filter((w) => w.node.kind === 'block').map((w) => [at(w.node.geometry), [w.node.program ?? null, w.node.rules ?? null, doc.principles.lanes.blocks[w.node.id] ?? null, doc.principles.lanes.rowBlocks[w.node.id] ?? null]]))]));
 }
 /** Whether nothing else has been asked of its land since, so that its layout is put back. Changed rules do not stop that. */
 export const stillAsked = (doc: Doc, d: AcceptedDesign): boolean => d.asked === askedMark(doc, d.land);
