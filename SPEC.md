@@ -2561,3 +2561,50 @@ A piece of land with no lots is often a sign that its block is the wrong size, a
 Two of the five have fewer lots than the plan now, as nothing is chosen by lots. The quick reading is a guide and no more: of 18 laid out in full, 11 were turned down there, 8 because the full plan left too much land and 3 because their lots could not all be made whole.
 
 - Limits: six ways, not every way. The whole site is set out to one depth in each, so one block that needs another depth is settled on its own (26.5, 26.10). Rear lanes are drawn as the project asks and are not switched on or off to compare. A block that adapts keeps its outline here and is fitted with its own street block afterwards (26.11).
+
+### 26.19 Every piece of land in use
+A plan is to start sound: every lot on a street, no land that belongs to nothing, fixed land as it was, and no rule broken. A lot larger than wanted is legal and is preferred to any of those. This step works on a plan after its lots are cut (`src/app/allocate.ts`). **It is not switched on in the app.** Nothing in the first layout calls it.
+
+**In order:**
+1. **A way to the street.** A park, school, pond or parcel that stands back from its street gets a way of its own: a piece of the same block, on the side nearest a street. It is as wide as the block may grow, no wider than the side, and at least 6 m. Both ends of the side are tried, and the one that leaves less land over is kept. The block's own outline does not change.
+2. **Lots.** What is left goes to the lots beside it, by whole rows, corners and halves. Every lot is measured again by the rules.
+3. **A park beside it.** What no lot can hold goes with the park, up to what the park may grow. Where there is more, the park takes its part from one end or the middle, and the lots take the rest.
+4. **The rear lane.** Where that is not enough, and first beside a pond, school or parcel, the rear lane along the land is moved toward the block so the lots across the lane take the land as plain depth. It is tried up to the block, 1 m and 2 m short of it, and only as far as leaves what the block may take. What then lies between block and lane is settled before a lot is drawn.
+5. **The largest lots** are opened and shared out again where that makes the lots more even.
+
+A plan is taken only if it comes out the same when laid out from its saved form.
+
+**How much a block may grow** is 10% of its area as drawn: a design setting for the person, not a standard. The plan states for each block the land it took, in square metres and as a share. That is counted from the block as drawn, so land the first layout gave it counts too. The first layout has limits of its own (up to 60% for a park), and says nothing when it uses them; they are not changed here. `parklandOf` gives the parkland in the plan beside what it has to have, and who says so: the brief, or else the municipal rule the project uses, or else the Planning Act rate. The Act's rate is the most a municipality may ask for, not a requirement in itself. A new project starts with Toronto's rule selected, wherever it is, so the source is named beside the figure for the person to check.
+
+**No plan is given back** where land is left, a lot has no street, a lot breaks a rule, or a block has no way to a street. The reason and the places are given instead. The land is checked against the site as a whole as well as against the plan's own list, so a block with no use set is not taken for finished.
+
+**Lanes and rows line by line.** The land of a street block may be told its lanes and the pieces its lots are cut in (`areaMixes[].arrange`). It is saved with the project and known by the pieces it was given, so a park or parcel that changes beside it does not lose it.
+
+**What it does on the test sites** (all invented, 27 of them). Every site ends with no land left over, no lot without a street, no lot that breaks a rule and no block cut off. These change:
+
+| Site | Land left over (m²) | Lots | Largest lot (m²) | Land joined to blocks |
+|---|---|---|---|---|
+| A park and a parcel on a bent block with lanes | 3,482 to 0 | 30 to 29 | 1,762 to 1,850 | park 404 m² (10.0%), townhouse 263 m² (10.0%) |
+| A park, a parcel and a pond on a block with a lane | 3,883 to 0 | 23 to 28 | 958 to 2,477 | pond 68 m² (6.7%) |
+| Two fixed streets with a park and a school set back from them | 17,630 to 0 | 32 to 36 | 1,920 to 6,580 | park 300 m² (10.0%), school 540 m² (10.0%) |
+| A park in the middle of a block | 148 to 0 | 24 to 26 | 1,527 to 938 | park 250 m² (10.0%) |
+| A park 1.5 m short of its street | 712 to 0 | 46 to 48 | 907 to 907 | park 90 m² (3.8%) |
+| A parcel on one side of a block | 1,037 to 0 | 27 to 27 | 889 to 1,631 | none |
+| A park and a parcel, one street at a slope, a lane | 2,996 to 0 | 26 to 28 | 1,483 to 1,535 | none |
+| The same at other sizes | 2,501 to 0 | 32 to 33 | 1,022 to 1,438 | none |
+| The same, 86 to 90 m deep | 0 to 0 | 24 to 24 | 723 to 723 | townhouse 1,221 m² (44.6%), by the first layout and not by this step |
+| The same, 118 to 128 m deep | 2,358 to 0 | 35 to 34 | 1,048 to 1,456 | none |
+| A triangle with a park and a parcel | 1,479 to 0 | 24 to 23 | 1,315 to 1,338 | none |
+| 139 by 336 m with a park and mixed use, lanes | 5,653 to 0 | 52 to 51 | 895 to 1,387 | none |
+| 128 m deep, nothing on it | 301 to 0 | 38 to 38 | 2,511 to 1,367 | none |
+| An L-shaped block | 133 to 0 | 36 to 36 | 800 to 892 | none |
+| A site with a slanted side, streets by Plot | 0 to 0 | 139 to 140 | 1,406 to 1,140 | none |
+| An L-shaped site, streets by Plot | 594 to 0 | 155 to 153 | 2,746 to 2,746 | none |
+| A six-sided site with open space, streets by Plot | 37 to 0 | 74 to 75 | 1,520 to 1,409 | none |
+
+**What it does not do well yet:**
+- Lots can be very large where the streets are fixed or a park takes the front of a block, as the table shows. Sharing that land across a whole block by one rear line comes next.
+- A lot between a park and the street can be too shallow for any house plan loaded. It passes the by-law and is marked.
+- The streets are not re-spaced before land is joined to a pond or a school.
+- It takes from under a second to about three minutes a site.
+- A piece under 0.5 m² can stay between two outlines that were rounded apart. The largest seen is 0.1 m².

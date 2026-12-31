@@ -65,7 +65,7 @@ export function layOver<L extends AnyLot>(o: {
   /** Whether a piece is under the edited land wholly, not at all, or in part. */
   const under = (p: Polygon): boolean | null => { const s = land.reduce((n, c) => n + overlap(p, c), 0); return s <= SAME_LAND ? false : s >= polygonArea(p) - SAME_LAND ? true : null; };
   const lotIn = o.lots.map((l) => under(l.polygon)), leftIn = o.remnants.map((r) => under(r.polygon)), heldIn = o.fixed.map(under);
-  if ([...lotIn, ...leftIn].includes(null) || heldIn.some((x) => !x) || o.remnants.some((r, i) => leftIn[i] && !editable(r))) return null;
+  if ([...lotIn, ...leftIn].includes(null) || heldIn.some((x) => !x) || o.remnants.some((r, i) => leftIn[i] && !undecided(r))) return null; // Land round a kept block may be covered by several pieces; the areas below have to agree, so none takes in the block.
   const gone = o.lots.filter((_, i) => lotIn[i]), left = o.remnants.filter((_, i) => leftIn[i]);
   const covered = [...gone.map((l) => l.polygon), ...left.map((r) => r.polygon), ...o.fixed].reduce((s, p) => s + polygonArea(p), 0), drawn = land.reduce((s, p) => s + polygonArea(p), 0);
   if (Math.abs(covered - drawn) > SAME_LAND * (1 + gone.length + left.length)) return null;

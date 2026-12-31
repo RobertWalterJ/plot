@@ -138,7 +138,7 @@ export const lineLength = (l: readonly Pt[]) => l.slice(1).reduce((s, p, i) => s
 export const sharedLength = (a: Ring, b: Ring): number => { const [x, y] = woven([a, b]); return edges([x!, y!]).inner.filter((e) => e.cell === 0).reduce((s, e) => s + d(e.from, e.to), 0); };
 
 /** Where a straight line through two points crosses an outline, each way in and out of it, along the line. */
-function crossings(ring: Ring, a: Pt, b: Pt): { p: Pt; t: number }[] {
+export function crossings(ring: Ring, a: Pt, b: Pt): { p: Pt; t: number }[] {
   const l = d(a, b) || 1, u = { x: (b.x - a.x) / l, y: (b.y - a.y) / l }, out: { p: Pt; t: number }[] = [];
   for (let i = 0; i < ring.length; i++) {
     const p = ring[i]!, q = at(ring, i + 1), sp = cross(a, b, p) / l, sq = cross(a, b, q) / l;

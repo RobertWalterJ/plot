@@ -42,5 +42,7 @@ export const BLOCKS = {
   /** Land trapped between a fixed park and a rear lane. */
   bend: { id: 'bend', ring: [[0, 0], [130, 0], [240, 30], [240, 150], [0, 118]], lanes: true, planned: [PARK([[96, 72], [160, 72], [160, 139.33], [96, 130.8]]), PARCEL([[10, 20], [64, 20], [64, 68.6], [10, 68.6]])] },
   /** Land trapped between a fixed pond and a rear lane. */
-  pond: { id: 'pond', ring: [[0, 0], [210, 0], [210, 126], [0, 112]], lanes: true, planned: [PARK([[24, 66], [92, 66], [92, 118.1333], [24, 113.6]]), PARCEL([[132, 74], [186, 74], [186, 124.4], [132, 120.8]]), { id: 'w', use: 'pond', ring: box(112, 0, 146, 30) }] },
+  pond: { id: 'pond', ring: [[0, 0], [210, 0], [210, 126], [0, 112]], lanes: true, planned: [PARK([[24, 66], [92, 66], [92, 118.1333], [24, 113.6]]), PARCEL([[132, 74], [186, 74], [186, 124.4], [132, 120.8]]), { id: 'w', use: 'stormwater', ring: box(112, 0, 146, 30) }] },
+  /** A parcel near the end of a block. The first layout gives it the land out to the corner, where few lots would fit. */
+  corner: { id: 'corner', ring: [[0, 0], [204, 0], [204, 90], [0, 86]], lanes: true, planned: [PARK([[40, 46], [100, 46], [100, 87.9608], [40, 86.7843]]), PARCEL([[112, 46], [176, 46], [176, 89.451], [112, 88.1961]])] },
 } satisfies Record<string, Case>;

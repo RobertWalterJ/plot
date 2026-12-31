@@ -568,11 +568,17 @@ export function blocksWithProgram(was: ZoneNode, boundary: Ring, blocks: readonl
 }
 
 /** `street` is the street the hold came with, or the nearest one: a new street layout, or that street taken out, ends the hold. */
-export interface AreaMix { at: Pt; mix: BlockMix; street: string; /** Rear lanes there: chosen for the land on both sides of them, or none (SPEC 26.5). Left out, as the rest of the plan. */ lanes?: 'whole' | 'none'; /** A row of lots this deep (m) on each street, and the land behind left undecided. */ rows?: number }
+export interface AreaMix { at: Pt; mix: BlockMix; street: string; /** Rear lanes there: chosen for the land on both sides of them, or none (SPEC 26.5). Left out, as the rest of the plan. */ lanes?: 'whole' | 'none'; /** A row of lots this deep (m) on each street, and the land behind left undecided. */ rows?: number; /** The lanes of this land and the pieces its lots are cut in, line by line. */ arrange?: Arrange }
+/** Lanes given line by line, and the pieces of land lots are cut in, one by one. Land in no piece is undecided. */
+export interface Arrange { cells: Pt[][]; lanes: { line: Pt[]; width: number }[] }
+const cleanArrange = (a: unknown): Arrange | undefined => {
+  const r = a as Partial<Arrange> | undefined, pts = (l: unknown, n: number): boolean => Array.isArray(l) && l.length >= n && l.every((p: Partial<Pt> | null) => Number.isFinite(p?.x) && Number.isFinite(p?.y)), P = (l: readonly Pt[]) => l.map((p) => ({ x: p.x, y: p.y }));
+  return r && Array.isArray(r.cells) && r.cells.every((c) => pts(c, 3)) && Array.isArray(r.lanes) && r.lanes.every((l) => pts(l?.line, 2) && l.width > 0) ? { cells: r.cells.map(P), lanes: r.lanes.map((l) => ({ line: P(l.line), width: l.width })) } : undefined;
+};
 /** The held mixes that still stand. */
 export const heldMixes = (doc: Pick<Doc, 'areaMixes' | 'streets'>): AreaMix[] => doc.areaMixes.filter((m) => doc.streets.some((s) => s.id === m.street));
 export const sanitiseAreaMixes = (raw: unknown): AreaMix[] => (Array.isArray(raw) ? raw : []).flatMap((r: Partial<AreaMix> | null) => {
-  const mix = cleanMix(r?.mix); return mix && typeof r?.street === 'string' && Number.isFinite(r.at?.x) && Number.isFinite(r.at?.y) ? [{ at: { x: r.at!.x, y: r.at!.y }, mix, street: r.street, ...(r.lanes === 'whole' || r.lanes === 'none' ? { lanes: r.lanes } : {}), ...(Number.isFinite(r.rows) && r.rows! > 0 ? { rows: r.rows! } : {}) }] : [];
+  const mix = cleanMix(r?.mix); return mix && typeof r?.street === 'string' && Number.isFinite(r.at?.x) && Number.isFinite(r.at?.y) ? [{ at: { x: r.at!.x, y: r.at!.y }, mix, street: r.street, ...(r.lanes === 'whole' || r.lanes === 'none' ? { lanes: r.lanes } : {}), ...(Number.isFinite(r.rows) && r.rows! > 0 ? { rows: r.rows! } : {}), ...(cleanArrange(r.arrange) ? { arrange: cleanArrange(r.arrange)! } : {}) }] : [];
 });
 
 /** A lot block's own lot mix, where the person set one. */

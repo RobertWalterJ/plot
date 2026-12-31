@@ -4,7 +4,7 @@
  */
 import { exactly } from './decisionMarks.ts';
 import { cellPolygon, layOver, stillFit, type HandLots } from '../generators/lots/hand.ts';
-import type { Cell } from '../generators/lots/edit.ts';
+import { crossings, type Cell } from '../generators/lots/edit.ts';
 import { designsAsked, type KeptDesign } from './acceptedDesigns.ts';
 import { programmeAsked, shareIn } from './blockProgramme.ts';
 import { finishedPlan } from './heldDesigns.ts';
@@ -411,6 +411,14 @@ function parentOf(p: Polygon, jobs: readonly BlockJob[]): BlockJob {
 /** Reach (m) within which land behind the lots touches an open space block: a lattice tolerance. */
 const BEHIND_REACH = 1e-3;
 const RESERVED_SPECK = 1;
+/** Smaller than this (m2) is rounding between two outlines. */
+const HAIR = 1e-3;
+/** The part of a line from where it first enters a piece of land to where it last leaves it. */
+function withinLand(line: readonly Pt[], land: Polygon): Pt[] {
+  const cum = line.map((_, i) => line.slice(1, i + 1).reduce((n, p, k) => n + Math.hypot(p.x - line[k]!.x, p.y - line[k]!.y), 0)), at = line.slice(1).flatMap((b, i) => { const l = cum[i + 1]! - cum[i]!; return crossings(land.outer, line[i]!, b).filter((c) => c.t >= -1e-6 && c.t <= l + 1e-6).map((c) => ({ p: c.p, s: cum[i]! + c.t })); }).sort((a, b) => a.s - b.s);
+  if (at.length < 2) return [...line];
+  const from = at[0]!, to = at[at.length - 1]!; return [from.p, ...line.filter((_, i) => cum[i]! > from.s + 1e-6 && cum[i]! < to.s - 1e-6), to.p];
+}
 /** The least land counted as a block when saying which took no rear lane (m2). A reporting setting. */
 const LANE_BLOCK = 1000;
 /** How far a placed block may fall short of the street line (m): a drawing tolerance. */
@@ -595,10 +603,11 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     return points.length ? difference([j.polygon], points).map((polygon) => ({ ...j, polygon })) : [j];
   });
   // A mix held by one piece of land goes with it from here, through any lane or walkway that cuts it again.
-  if (q.areaMixes?.length) lotJobs = lotJobs.map((j) => { const i = q.areaMixes!.findIndex((m) => pointInPolygon(m.at, j.polygon)); return i < 0 ? j : { ...j, mix: q.areaMixes![i]!.mix, area: i + 1 }; });
+  if (q.areaMixes?.length) lotJobs = lotJobs.map((j) => { const i = q.areaMixes!.findIndex((m) => (m.arrange ? totalArea(intersection([j.polygon], m.arrange.cells.map((c) => ({ outer: [...c], holes: [] })))) > polygonArea(j.polygon) / 2 : pointInPolygon(m.at, j.polygon))); return i < 0 ? j : { ...j, mix: q.areaMixes![i]!.mix, area: i + 1 }; });
+  const arranged = (j: BlockJob) => (j.area ? q.areaMixes![j.area - 1]!.arrange : undefined);
   // Rear lanes (SPEC 7.5) are laid through whole blocks. Walkways then cross the blocks, and the lanes come out of both.
   if (pr?.lanes && lotJobs.length) {
-    const set = (j: BlockJob) => (j.area ? q.areaMixes![j.area - 1]!.lanes : undefined), want = lotJobs.filter((j) => (pr.lanes!.blocks[j.id] ?? pr.lanes!.all) && set(j) !== 'none'), whole = want.flatMap((j, i) => (set(j) === 'whole' ? [i] : []));
+    const set = (j: BlockJob) => (j.area ? q.areaMixes![j.area - 1]!.lanes : undefined), want = lotJobs.filter((j) => !arranged(j) && (pr.lanes!.blocks[j.id] ?? pr.lanes!.all) && set(j) !== 'none'), whole = want.flatMap((j, i) => (set(j) === 'whole' ? [i] : []));
     const r = once('lanes', { blocks: want.map((j) => j.polygon), ...(whole.length ? { whole } : {}), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}), ...(pr.lanes.streetsOnly ? { streetsOnly: true } : {}) }, insertLanes);
     lanes = r.lanes.map((l) => ({ ...l, zone: want[l.block]!.id }));
     const why = new Map<string, number>();
@@ -608,6 +617,11 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const able = want.filter((j) => polygonArea(j.polygon) >= LANE_BLOCK).length;
     if (none.length) notes.push(`${none.length} of ${able} block${able === 1 ? '' : 's'} took no rear lane: ${[...why].map(([k, n]) => (why.size > 1 ? `${k} (${n})` : k)).join('; ')}.`);
   }
+  // Land with an arrangement of its own is known by the pieces it was given, so that a park or a parcel that changes beside it does not lose it. It takes the lanes it is given, line by line, each cut to the block and to the lanes before it.
+  lotJobs.forEach((j, i) => { let had: Polygon[] = []; for (const l of arranged(j)?.lanes ?? []) {
+    const band = bufferLine(l.line, l.width / 2), poly = difference(intersection([j.polygon], band), had).filter((p) => polygonArea(p) > HAIR); if (!poly.length) continue;
+    had = [...had, ...poly]; lanes.push({ id: `LA${i + 1}-${lanes.length + 1}`, centreline: withinLand(l.line, j.polygon), polygon: poly, block: i, width: l.width, band, zone: j.id });
+  } });
   // Walkways across the blocks (SPEC section 9), once the parks they may lead to are cut out.
   let walkLines: NetLine[] = [];
   // A site planned as a neighbourhood has paths through its parks, so they are a way through; a plan that is not keeps them plain.
@@ -673,6 +687,14 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     if (!behind.length) return [j];
     for (const polygon of behind) remnants.push({ polygon, kind: 'remnant', reason: 'Land behind the rows of lots, too far from a street for one of them.' });
     return difference([j.polygon], behind).map((polygon) => ({ ...j, polygon }));
+  });
+  // Then its lots are cut in the pieces it is given, and land in none of them is undecided.
+  lotJobs = lotJobs.flatMap((j) => {
+    const own = arranged(j); if (!own) return [j];
+    let rest: Polygon[] = [j.polygon]; const made: Polygon[] = [];
+    for (const c of own.cells) { const cell = [{ outer: [...c], holes: [] }], got = intersection(rest, cell).filter((p) => polygonArea(p) > RESERVED_SPECK); if (got.length) { made.push(...got); rest = difference(rest, got); } }
+    for (const polygon of rest.filter((p) => polygonArea(p) > HAIR)) remnants.push({ polygon, kind: 'remnant', reason: 'Land the arrangement gives to no row.' });
+    return made.map((polygon) => ({ ...j, polygon }));
   });
   let openSpace: Polygon[] = [];
   if (pr?.cluster && lotJobs.length && pr.cluster.share * pr.siteArea > reservedArea) {
