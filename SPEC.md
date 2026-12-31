@@ -2471,9 +2471,9 @@ Three things are kept apart. **Repeatable:** the same project gives the same pla
 
 `test/app/steady-ground.test.ts` holds the first two: 25 of its 64 cases fail on the code from before.
 
-**All three are one choice of the project, and it is off unless asked for:** **Lay out each block on its own**, under Housing mix (`Doc.blockShares`). Off, Plot lays out exactly the plans it did. Any of the three changes where rows start, and so gives another plan of about the same worth, on almost every site. The reference plans have limits read off the plans as they were, so turning it on for everyone is a decision for the maintainer and not a repair to slip in. What it gives and what it costs:
+**All three are one choice of the project, and it is off unless asked for:** **Lay out each block on its own**, under Housing mix (`Doc.blockShares`). Off, Plot lays out exactly the plans it did. Any of the three changes where rows start, and so gives another plan of about the same worth, on almost every site. The reference plans have limits read off the plans as they were, so turning it on for everyone is a decision for the maintainer and not a repair to slip in. What it gives and what it costs, on the 22 reference plans together:
 
-| The 22 reference plans together | Off | On |
+| | Off | On |
 |---|---|---|
 | Lots | 3,126 | 3,135 |
 | Lots that meet every rule and hold a house | 3,105 | 3,105 |
@@ -2483,8 +2483,9 @@ Three things are kept apart. **Repeatable:** the same project gives the same pla
 | Undecided land (m²) | 4,960 | 4,149 |
 | Furthest from the mix, the mean of the plans (points) | 3.0 | 3.3 |
 | Limits held that are not met | 47 | 57 |
+| Time to lay out 11 invented sites, one after another (s) | 270 | 349 |
 
-The 57 are not the 47 and ten more: 24 are the same, 23 are now met and 33 others are not. Two faults were seen only with it on: a gap of 0.3 cm² between lots on one of the 22 plans, and one random site of eight in `test/app/validity-gate.test.ts` with 10.8 m² beside a corner of the site that no street reaches. On 24 other random sites neither way left any. With it off, nine invented sites give the plans they gave before, point for point.
+It is slower on eight of the 11 sites, on one from 6 s to 36 s, and quicker on three. The 57 are not the 47 and ten more: 24 are the same, 23 are now met and 33 others are not. Two faults were seen only with it on: a gap of 0.3 cm² between lots on one of the 22 plans, and one random site of eight in `test/app/validity-gate.test.ts` with 10.8 m² beside a corner of the site that no street reaches. On 24 other random sites neither way left any. With it off, nine invented sites give the plans they gave before, point for point.
 
 **A programme for each block** (`src/app/blockProgramme.ts`, `src/principles/mixShares.ts`). The housing mix is a decision about the site, and with the choice on it is made for the site, before any lot is cut. The frontage is shared out among the blocks by kind of home. A block is then cut to its own share and reads no other block. Last, the lots of the whole site are counted. Where the mix is further off than the tolerance, a share is moved from the kind there is most of to the one there is least of, one block at a time and a fixed number of times, and kept only if the mix comes nearer and the block is no worse.
 
