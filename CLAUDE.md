@@ -17,6 +17,7 @@ A site and subdivision layout tool. Read SPEC.md before any work. This is a publ
 - No API keys or tokens in the repo; use environment variables and keep `.env` ignored.
 
 ## Workflow
+- Before asking the maintainer a question, read SPEC.md 27.I (settled) and 27.G (open). Do not ask again what is settled. When the maintainer answers something new, add it to 27.I in the same change.
 - Before writing a generator, write its tests against a fixture in /fixtures.
 - Keep each PR to one capability. Update SPEC.md if a design decision changes.
 - When a by-law value is uncertain, add it to /rulesets/OPEN_QUESTIONS.md for maintainer review; do not guess.

@@ -2620,16 +2620,19 @@ A plan is taken only if it comes out the same when laid out from its saved form.
 These are the maintainer's decisions. Where an earlier passage says otherwise, this section governs, and the passage says so. Everything not named here stands. The table at the end says what is built.
 
 ### 27.A Land and lots
-- **A1. All land is allocated.** Plot never returns a plan with land that belongs to nothing, as a finished plan or as a draft. Every lot fronts a public street. A lot never takes land across a public lane. These are hard rules: a plan that breaks one is not scored.
+- **A1. All land is allocated.** Plot never returns a plan with land that belongs to nothing, as a finished plan or as a draft. Every lot fronts a public street. Homes inside a condominium parcel may front its private lanes and walkways; the parcel itself fronts a public street. A lot never takes land across a public lane. These are hard rules: a plan that breaks one is not scored.
 - **A2. Lot depth is a preference.** Each housing type has a least depth and a preferred depth. The least depth is a hard limit: the point below which the house and its setbacks cannot be kept. It is worked out from the house and the setbacks in force, not from a share of the preferred depth. Below it a lot is not viable under any circumstance. Between the least and the preferred depth, a lot shorter than preferred counts the same as a lot deeper than preferred by the same percentage. The 0.8 share and the 33 m lane depth now in use are Plot defaults and are shown as such. There is no greatest depth unless the planner fixes one. Ontario lot provisions set minimums; a deeper lot breaks no rule. A lot past its preferred depth scores worse, so Plot looks for a better arrangement. If none is found, the land goes to the lots and is shared out. The 45 m default and the half-depth grace (`design.lot.depthGrace`) no longer cause land to be refused.
-- **A2a. Split before sharing (added the same day).** A lot larger than preferred is first divided into two or more lots across its street front, where each part has the frontage and shape its type needs. A lot on two streets may be divided on either. Only what cannot be divided is shared out or left large, and the plan says why it could not be.
 - **A3. Sharing extra depth.** Every lot in the group grows by the same percentage of its preferred depth. Between two opposing rows this fixes the rear line, or the rear lane, at one position. Many lots a little deeper is preferred to a few much deeper. Yards come from the zoning setbacks, which are hard requirements. Beyond them the only aim is the preferred lot depth: the planner is not asked for a yard or garden size. A plain deeper rear yard is preferred to an L-shape or a side strip.
-- **A4. Judging a change.** A change is judged on the lots it touches, against each type's preferred size, and then checked against the whole plan for anything made worse. The whole-plan median and a whole-plan percentage are not used as triggers.
+- **A4. Judging a change.** A change is judged on the lots it touches, by the squared percentage difference from each type's preferred size, weighted by that size, with the worst lot as tie-break. It is then checked against the whole plan for anything made worse. The whole-plan median and a whole-plan percentage are not used as triggers.
+- **A4a. Splitting.** A lot is divided where the parts come out closer to the preferred size, in percent, than the whole lot, and every part fronts a public street, meets the loaded rules and holds its house with its setbacks. Lots are chosen for splitting by width against the type's preferred frontage, counted on one straight street line at a time, not by area against the plan's median. Split first; share what cannot be split; give the reason for each lot that stays large. Fixed or accepted lots are not split without the planner's agreement. Plot does not propose a flag lot by itself.
+- **A4b. A lot that cannot hold its house is a failure.** It is counted with the hard rules, not beside them.
 - **A5. Lot size is the planner's variable.** Every dimensional setting carries its source: regulation, functional need, planner's instruction, design preference, or Plot default. Changing a preferred depth can change street spacing where streets are free.
 
 ### 27.B Land beside fixed blocks
-- **B1. Park.** Land cut off beside a park joins the park, within a tolerance set by the planner. Beyond the tolerance it is shared across the adjoining lots by moving the lane or the rear line. Every change to a park is reported in square metres and percent.
+- **B1. Park.** Before any land joins a park, the parkland on the plan is compared with the parkland required. Where the plan already has more than is required, the park does not grow: the land is shared across the adjoining lots by moving the lane or the rear line. Where the plan is at or under the requirement, land cut off beside the park joins it, within a tolerance the planner sets; beyond it the land goes to the lots. A way from a park to its street is access, not growth, and is reported. Every change to a park is reported in square metres and percent. The tolerance is 10% by default, and the same figure decides "over": a park grows only while the plan's parkland is within 10% of the requirement.
+- **B1a. The parkland requirement.** A parkland rule is always in force on a project. It is never blank. The planner chooses which: the brief, the municipal rule, or the Planning Act rate. Plot does not select one municipality's rule for every project without saying so. Cash in lieu may reduce or remove the land requirement on smaller sites: Plot suggests it and the planner decides. The step that considers whether a site is better treated as a site plan or a subdivision makes the suggestion, with its reason, where a subdivision is small and constrained, under about 6 to 8 acres (2.4 to 3.2 ha). That size is a Plot setting, not a standard. Where cash in lieu takes the land requirement to nothing, a park the planner has drawn is its own requirement.
 - **B2. Pond and school.** Enlarging either has no benefit. In order: move the lane; re-space streets that are free or directed; blend the land into adjoining lots; join the pond or school only where nothing else gives a legal, regular result.
+- **B2a. One tolerance everywhere.** The first layout keeps to the same tolerance as the allocation step. The older allowances that let a block take 15% and an open block 60% of leftover land are withdrawn.
 - **B3. Civic requirements are hard.** Park, school and pond requirements are met first and are not traded against yield.
 
 ### 27.C Streets
@@ -2644,27 +2647,28 @@ These are the maintainer's decisions. Where an earlier passage says otherwise, t
 
 ### 27.E Scoring
 - **E1.** Inside the engine there is one weighted score, applied only after the hard rules, because an optimiser must minimise one number. On screen the measures stay separate, and a missing value reads "not known", never zero. The unbeaten set is still shown.
-- **E2. Default measures, in physical units.** Frontage efficiency (lot frontage divided by street length); saleable share of the land left after civic requirements; street and lane per home; land in lots past preferred depth. Weights are Plot settings, shown as such, with presets.
+- **E2. Default measures, in physical units.** Frontage efficiency (lot frontage divided by street length, with park, school and open space frontage not counted as a loss); saleable share of the land left after civic requirements; street and lane per home; land in lots past or short of preferred depth; and walking distance, as the share of homes within a walk of a park, school, shops and a transit stop. Yield is not the main determinant. Weights are Plot settings, shown as such, with presets.
 - **E3. Money.** The pro forma stays out of scope for now (section 12 stands).
 
 ### 27.F Conservation subdivision (adds to 6.3, 8 and 9)
 - **F1. Achieved or not.** The form is achieved when the open space share meets the target, the open land is in few connected pieces, every conservation block has public street frontage, and homes are grouped with a stated share of lots beside or facing the open land. Otherwise the plan is scored as conventional.
-- **F2. Premium.** Where achieved, each qualifying lot counts as 1 plus a premium in the saleable measure. The planner enters the premium with its source. Plot supplies none.
+- **F2. Premium.** Where achieved, each qualifying lot counts as 1 plus a premium inside the score only. It is never shown as a count of lots. The planner enters the premium with its source. Plot supplies none.
 - **F3. Break-even premium.** Plot reports the premium at which the conservation plan equals the conventional one: the lots given up, divided by the lots that qualify for the premium. It is a sensitivity, never a market estimate.
-- **F4. Alert.** Plot runs both forms and alerts the planner when a large share of the site must stay open anyway, the conventional plan is inefficient, much of the street is over the grade limit, or the break-even premium is at or below the entered premium. The alert gives its reason and both sets of figures.
+- **F4. Alert.** Plot runs both forms, the second in the background or on request, and alerts the planner when a large share of the site must stay open anyway, the conventional plan is inefficient, much of the street is over the grade limit, or the break-even premium is at or below the entered premium. The alert gives its reason and both sets of figures.
 
 ### 27.G Open
-- The default park tolerance (10% suggested, not decided).
-- Equal percentage for every lot is recommended, and not yet confirmed over giving larger products a larger share.
+Only these are open. A question not listed here is answered in 27.I or in the section itself.
+- What makes a small site "constrained" when cash in lieu is suggested (B1a), and whether one size or the 6 to 8 acre range is used.
 - Alert thresholds and score weights.
-- Plans that change when a site is turned or nudged.
+- When the allocation step is switched on in the app.
+- Plans that change when a site is turned or nudged. This is a fault to fix, not a question for the maintainer.
 
 ### 27.H What is built (31 December 2026)
 | Part | State |
 |---|---|
 | A1 | On request only (26.19), not in the first layout and not switched on in the app |
 | A2 | In part. Long lots are no longer handed back (26.4). The 45 m default and the grace still limit how deep a row is cut, and where a rear lane may go. The cutter's least depth is the front and rear setbacks plus one building depth for every housing type (`design.gate.buildDepth`), not the type's own house. The block search uses 0.8 of the preferred depth. Shorter lots are not scored |
-| A2a | In part. The first layout splits a lot with twice the frontage and area it needs (7.3), and 26.19 opens lots over 2.5 times the median. After both, 38 of the 73 lots over twice the median on the test sites still have street front enough for two, and plain straight cuts would divide 15 of them |
+| A4a | In part. The first layout splits a lot with twice the frontage and area it needs (7.3), and 26.19 opens lots over 2.5 times the median. After both, 38 of the 73 lots over twice the median on the test sites still have street front enough for two, and plain straight cuts would divide 15 of them |
 | A3, A4 | Not built. 26.19 still opens the largest lots by 2.5 times the median, and keeps a change by a 2% test on the whole plan |
 | A5 | Not built. The settings carry no source of this kind |
 | B1 | On request (26.19), at 10% |
@@ -2672,3 +2676,27 @@ These are the maintainer's decisions. Where an earlier passage says otherwise, t
 | B3 | In part. Blocks asked for are placed first; nothing trades them against yield |
 | C1, C2 | Free and fixed only. Moving streets first is offered on request (26.10, 26.18) |
 | D, E, F | Not built, but for what 26.8, 26.18 and the cluster style already do |
+
+### 27.I Settled: do not ask again
+The maintainer has answered these. Read this list before asking a question. If something seems to conflict with an answer here, say what conflicts and go by the answer.
+
+| Question | Answer | Where |
+|---|---|---|
+| May a plan, or a draft, have land that belongs to nothing? | No, never | A1 |
+| May a lot have no public street front? | No, never | A1 |
+| May a lot be larger than wanted? | Yes. It is legal and discouraged, and better than an illegal lot or unused land | A1, A2 |
+| Where do front, rear and side yard sizes come from? | The zoning setbacks, which are hard requirements. The planner is not asked for a yard or garden size | A3 |
+| What is aimed for beyond the setbacks? | The preferred lot depth, and nothing else | A3 |
+| How do two rows share depth over or under what they want? | In proportion: each the same percentage off its own preferred depth | A3 |
+| Is there a greatest lot depth? | No, unless the planner fixes one | A2 |
+| Does too shallow count as too deep does? | Yes, down to where the house and its setbacks no longer fit. Below that the lot is not viable | A2 |
+| Share a large lot's land, or split the lot? | Split first, wherever the parts come out closer to the preferred size and each holds its house | A4a |
+| Does Plot propose flag lots? | Not by itself | A4a |
+| Is a lot no house fits a pass? | No. It is a failure, counted with the rule breaks | A4b |
+| Does land cut off beside a park join the park? | Only while the plan is not over its parkland requirement, within 10%. Otherwise it goes to the lots | B1 |
+| May a project have no parkland rule? | No. One is always in force, and the planner chooses which | B1a |
+| May a pond or school take leftover land? | Only as the last resort | B2 |
+| Does the first layout have a tolerance of its own? | No. One tolerance everywhere | B2a |
+| A block is too deep: lots or streets first? | Streets first where they may move. Fixed streets stay exactly where they are | C1, C2 |
+| Do the default measures include walking distance? | Yes | E2 |
+| Is money in the score? | Not for now | E3 |
