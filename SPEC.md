@@ -2578,48 +2578,63 @@ A plan is to start sound: every lot on a street, no land that belongs to nothing
 4. **The rear lane.** Where that is not enough, and first beside a pond, school or parcel, the rear lane along the land is moved toward the block so the lots across the lane take the land as plain depth. It is tried up to the block, 1 m and 2 m short of it, and only as far as leaves what the block may take. What then lies between block and lane is settled before a lot is drawn.
 5. **Rows and rear lanes that reach all of the land (2026-12-31).** The block is laid out again with `allLand` set, and taken through 1 to 4 the same way. A rear lane stands where both rows are the same percentage off the depth they aim for (`shareDepth`, `src/principles/lotSize.ts`), rows run as deep as it takes to use the land behind them, and land behind a lane is charged for when the lane is chosen. It is tried where land is left, or where rear lanes may be placed and a lot is more than half over the size it wants. `allLand` is saved with the project. A greatest depth the person fixed still holds: one typed as exactly 45 m cannot be told from the usual depth, and is read as that.
 6. **Lots far from the size they want**, beside lots that could take some of their land, are opened one at a time and shared out again. What sharing could gain is worked out first, and a lot is opened only where that is more than half the size it wants. Four in a row with nothing gained ends it.
+7. **Rows cut again (2027-01-01, 27.A4a and A4b).** Each run of up to six neighbours on one straight street line is read as the depth behind every half metre of it, and the best way to cut it is found exactly, over every way there is (`bestRowCut`, `src/principles/rowCut.ts`). A part has to be as wide as its kind wants, deep enough for the shortest house plan of its kind with its setbacks, and no deeper than 6 times its width (`design.lot.depthToWidth`; a corner lot is not held to it). So a wide lot is divided, a lot too narrow for its depth is widened, and uneven lots are evened out. The most promising cuts are then measured by the rules and with the real house plans, up to eight in a round and 120 a pass.
+   - **A lot no house fits** is cut again with the lots beside it, as any kind of home the plan is made of. Where its neighbour runs on behind another lot, that tail goes to the lot it lies behind and the neighbour takes the lot no house fits.
+   - **A lot that wraps round a block** and has a front on two streets is divided at the inward corner.
+   - **Land behind a row that belongs to one lot of it** goes to the lots it lies behind. A lot in two parts joined only by a line with no width is divided there.
+   - Lots the person drew, and accepted lots, are left alone. No flag lot is made.
+   - Steps 6 and 7 are gone through twice.
 
-**One comparison** makes every choice here: fewest lots that break a rule or have no street, then least land left, then fewest lots no house fits, then least land added to a pond or a school, then the lots that differ between the two plans nearer the size they want. That last is the squared difference from the wanted size over the wanted size, added over those lots, with the worst lot as tie-break (27.A4). Land behind a neighbour's lot, not behind the lot's own front, counts against it square metre for square metre. A lot both plans share says nothing, so lots elsewhere on a site do not change the verdict.
+**Two plans are finished, and the better is given back (2027-01-01).** One starts from the first layout and one from step 5. Each is taken to its end. A better start can come to a worse end, so they are compared there.
+
+`largeLots` names each lot more than half over the size it wants and says why it was not divided: its street front is too short for two, two would be too deep for their width, or no division was found that holds a house in each part, meets the rules and comes nearer the size wanted.
+
+**One comparison** makes every choice here: fewest failures (a lot that breaks a rule, has no street or holds no house, and a piece of land left over, each counting one), then least land left, then least land past 6 times a lot's width, then least land added to a pond or a school, then the lots that differ between the two plans nearer the size they want. The depth limit is left out while land is still being placed, because those steps move one line at a time; the rows are cut to it afterwards. That last is the squared difference from the wanted size over the wanted size, added over those lots, with the worst lot as tie-break (27.A4). Land behind a neighbour's lot, not behind the lot's own front, counts against it square metre for square metre. A lot both plans share says nothing, so lots elsewhere on a site do not change the verdict.
 
 A plan is taken only if it comes out the same when laid out from its saved form.
 
 **How much a block may grow** is 10% of its area as drawn: a design setting for the person, not a standard. The plan states for each block the land it took, in square metres and as a share. That is counted from the block as drawn, so land the first layout gave it counts too. The first layout has limits of its own (up to 60% for a park), and says nothing when it uses them; they are not changed here. `parklandOf` gives the parkland in the plan beside what it has to have, and who says so: the brief, or else the municipal rule the project uses, or else the Planning Act rate. The Act's rate is the most a municipality may ask for, not a requirement in itself. A new project starts with Toronto's rule selected, wherever it is, so the source is named beside the figure for the person to check.
 
-**No plan is given back** where land is left, a lot has no street, a lot breaks a rule, or a block has no way to a street. The reason and the places are given instead. The land is checked against the site as a whole as well as against the plan's own list, so a block with no use set is not taken for finished.
+**No plan is given back** where land is left, a lot has no street, a lot breaks a rule, a lot holds no house, or a block has no way to a street. The reason and the places are given instead. The land is checked against the site as a whole as well as against the plan's own list, so a block with no use set is not taken for finished.
 
 **Lanes and rows line by line.** The land of a street block may be told its lanes and the pieces its lots are cut in (`areaMixes[].arrange`). It is saved with the project and known by the pieces it was given, so a park or parcel that changes beside it does not lose it.
 
 **What it does on the test sites** (all invented, 27 of them). Every site ends with no land left over, no lot without a street, no lot that breaks a rule and no block cut off. These change:
 
-| Site | Land left over (m²) | Lots | Largest lot (m²) | Land joined to blocks |
-|---|---|---|---|---|
-| A park and a parcel on a bent block with lanes | 3,482 to 0 | 30 to 29 | 1,762 to 1,850 | park 404 m² (10.0%), townhouse 263 m² (10.0%) |
-| A park, a parcel and a pond on a block with a lane | 3,883 to 0 | 23 to 29 | 958 to 1,530 | pond 34 m² (3.3%) |
-| Two fixed streets with a park and a school set back from them | 17,630 to 0 | 32 to 43 | 1,920 to 7,041 | park 300 m² (10.0%), school 540 m² (10.0%) |
-| A park in the middle of a block | 148 to 0 | 24 to 26 | 1,527 to 938 | park 250 m² (10.0%) |
-| A park 1.5 m short of its street | 712 to 0 | 46 to 48 | 907 to 907 | park 90 m² (3.8%) |
-| A parcel on one side of a block | 1,037 to 0 | 27 to 28 | 889 to 1,000 | none |
-| A park and a parcel, one street at a slope, a lane | 2,996 to 0 | 26 to 27 | 1,483 to 1,751 | none |
-| The same at other sizes | 2,501 to 0 | 32 to 33 | 1,022 to 1,438 | none |
-| The same, 86 to 90 m deep | 0 to 0 | 24 to 24 | 723 to 723 | townhouse 1,221 m² (44.6%), by the first layout and not by this step |
-| The same, 118 to 128 m deep | 2,358 to 0 | 35 to 34 | 1,048 to 1,456 | none |
-| A triangle with a park and a parcel | 1,479 to 0 | 24 to 22 | 1,315 to 1,315 | none |
-| 139 by 336 m with a park and mixed use, lanes | 5,653 to 0 | 52 to 51 | 895 to 1,387 | none |
-| 128 m deep, nothing on it | 301 to 0 | 38 to 38 | 2,511 to 1,261 | none |
-| An L-shaped block | 133 to 0 | 36 to 36 | 800 to 892 | none |
-| A site with a slanted side, streets by Plot | 0 to 0 | 139 to 140 | 1,406 to 1,140 | none |
-| An L-shaped site, streets by Plot | 594 to 0 | 155 to 153 | 2,746 to 2,746 | none |
-| A six-sided site with open space, streets by Plot | 37 to 0 | 74 to 75 | 1,520 to 1,409 | none |
+| Site | Land left over (m²) | Lots, first layout to end | Lots, last build to this | Largest lot (m²), last build to this | Distance from the sizes wanted, last build to this | Land joined to blocks |
+|---|---|---|---|---|---|---|
+| A park and a parcel on a bent block with lanes | 3,482 to 0 | 30 to 33 | 29 to 33 | 1,850 to 1,276 | 29,920 to 16,237 | townhouse 263 m² (10.0%) |
+| A park, a parcel and a pond on a block with a lane | 3,883 to 0 | 23 to 29 | 29 to 29 | 1,530 to 1,530 | 15,584 to 15,705 | pond 34 m² (3.3%) |
+| Two fixed streets with a park and a school set back from them | 17,630 to 0 | 32 to 38 | 43 to 38 | 7,041 to 4,124 | 152,051 to 133,358 | park 300 m² (10.0%), school 540 m² (10.0%) |
+| A park in the middle of a block | 148 to 0 | 24 to 19 | 26 to 19 | 938 to 1,767 | 6,936 to 15,618 | park 250 m² (10.0%) |
+| A park 1.5 m short of its street | 712 to 0 | 46 to 49 | 48 to 49 | 907 to 907 | 5,024 to 4,494 | park 90 m² (3.8%) |
+| A parcel on one side of a block | 1,037 to 0 | 27 to 28 | 28 to 28 | 1,000 to 1,000 | 4,520 to 4,520 | none |
+| A park and a parcel, one street at a slope, a lane | 2,996 to 0 | 26 to 28 | 27 to 28 | 1,751 to 1,416 | 11,624 to 9,318 | none |
+| The same at other sizes | 2,501 to 0 | 32 to 33 | 33 to 33 | 1,438 to 1,438 | 8,061 to 8,061 | none |
+| The same, 86 to 90 m deep | 0 to 0 | 24 to 24 | 24 to 24 | 723 to 723 | 1,131 to 1,131 | townhouse 1,221 m² (44.6%) |
+| The same, 118 to 128 m deep | 2,358 to 0 | 35 to 34 | 34 to 34 | 1,456 to 1,456 | 12,524 to 13,768 | none |
+| A triangle with a park and a parcel | 1,479 to 0 | 24 to 27 | 22 to 27 | 1,315 to 975 | 16,327 to 8,079 | none |
+| 139 by 336 m with a park and mixed use, lanes | 5,653 to 0 | 52 to 47 | 51 to 47 | 1,387 to 1,578 | 42,640 to 37,955 | none |
+| 128 m deep, nothing on it | 301 to 0 | 38 to 39 | 38 to 39 | 1,261 to 1,018 | 17,498 to 12,123 | none |
+| An L-shaped block | 133 to 0 | 36 to 39 | 36 to 39 | 892 to 706 | 9,354 to 7,488 | none |
+| A site with a slanted side, streets by Plot | 0 to 0 | 139 to 144 | 140 to 144 | 1,140 to 1,140 | 15,918 to 14,824 | none |
+| An L-shaped site, streets by Plot | 594 to 0 | 155 to 153 | 153 to 153 | 2,746 to 2,746 | 64,122 to 61,686 | none |
+| A six-sided site with open space, streets by Plot | 37 to 0 | 74 to 78 | 75 to 78 | 1,409 to 1,409 | 18,408 to 17,105 | none |
+| A block with sharp corners | 0 to 0 | 30 to 31 | 30 to 31 | 1,052 to 990 | 8,185 to 6,988 | none |
+| A block that narrows | 0 to 0 | 40 to 41 | 40 to 41 | 991 to 677 | 3,104 to 1,810 | none |
+| Two rows of blocks, the street between them at a slope | 0 to 0 | 67 to 68 | 67 to 68 | 764 to 764 | 1,350 to 1,094 | none |
+
+"Last build" is commit baca87b. The townhouse parcel that gains 1,221 m² does so in the first layout and not by this step.
 
 **What it does not do well yet:**
-- Lots can be very large where the streets are fixed or a park takes the front of a block, as the table shows. Splitting wide lots comes next.
-- Placing rows and lanes to reach the land, and the one comparison, brought nine of the 27 sites nearer the sizes wanted and left 17 as they were. One came out worse (a park and a parcel, one street at a slope, a lane): the better start led to a worse end, since lots are opened one at a time and never taken back.
-- On the bent block with a park the new lane gives a largest lot of 1,276 m² against 1,850, but three lots no house fits against one, so it is not used.
-- Nine lots over the 27 sites hold no house plan loaded, five of them on one block.
+- Lots can still be very large where the streets are fixed. 520 lots over the 27 sites are more than half over the size they want, for 564 before. For 457 of them the street front is too short for two lots: the land is behind them, and only another lane, court or street would use it better.
+- The distance from the sizes wanted went up on three sites, because their plans now meet something they did not: lots that held no house were repaired on one (a park in the middle of a block), and lots too deep for their width on two.
+- The depth limit ranks ahead of the sizes wanted. On one trial, 30 m² of land past the limit outweighed a far better set of sizes. No site ends that way today.
+- Four lots are still more than 6 times as deep as wide, one of them 110 m on 12 m. No cut was found that mends them. They are named, and they do not stop a plan.
+- On the two blocks with a lane along their length beside a park and a parcel, the rear lane has not moved. Choosing the second lane by its whole value rather than by the land it leaves moves it 12 m further from the near street. On one of them that gave a largest lot of 2,261 m² against 1,416, so it is not used. A first lane that leaves nothing was also tried against a second by value: none of the four plans tried changed.
 - Moving a block's edge by 1 cm can still change how a row is cut, though not where the lane stands.
-- A lot between a park and the street can be too shallow for any house plan loaded. It passes the by-law and is marked.
 - The streets are not re-spaced before land is joined to a pond or a school.
-- It takes from under a second to about seven minutes a site, roughly twice as long as before the change of 31 December (four sites at a time on a four-core machine).
+- It takes from under a second to about 22 minutes a site, and 2.1 times as long as the last build over all 27 (four sites at a time on a four-core machine). Two plans are finished in place of one.
 - A piece under 0.5 m² can stay between two outlines that were rounded apart. The largest seen is 0.1 m².
 
 ## 27. Decisions of 31 December 2026: all land used, and a search that can say how good a plan is
@@ -2637,7 +2652,7 @@ These are the maintainer's decisions. Where an earlier passage says otherwise, t
 
 ### 27.B Land beside fixed blocks
 - **B1. Park.** Before any land joins a park, the parkland on the plan is compared with the parkland required. Where the plan already has more than is required, the park does not grow: the land is shared across the adjoining lots by moving the lane or the rear line. Where the plan is at or under the requirement, land cut off beside the park joins it, within a tolerance the planner sets; beyond it the land goes to the lots. A way from a park to its street is access, not growth, and is reported. Every change to a park is reported in square metres and percent. The tolerance is 10% by default, and the same figure decides "over": a park grows only while the plan's parkland is within 10% of the requirement.
-- **B1a. The parkland requirement.** A parkland rule is always in force on a project. It is never blank. The planner chooses which: the brief, the municipal rule, or the Planning Act rate. Plot does not select one municipality's rule for every project without saying so. Cash in lieu may reduce or remove the land requirement on smaller sites: Plot suggests it and the planner decides. The step that considers whether a site is better treated as a site plan or a subdivision makes the suggestion, with its reason, where a subdivision is small and constrained, under about 6 to 8 acres (2.4 to 3.2 ha). That size is a Plot setting, not a standard. Where cash in lieu takes the land requirement to nothing, a park the planner has drawn is its own requirement.
+- **B1a. The parkland requirement.** A parkland rule is always in force on a project. It is never blank. The planner chooses which: the brief, the municipal rule, or the Planning Act rate. Plot does not select one municipality's rule for every project without saying so. Cash in lieu may reduce or remove the land requirement on smaller sites: Plot suggests it and the planner decides. The step that considers whether a site is better treated as a site plan or a subdivision makes the suggestion, with its reason, where a subdivision is small and constrained, under about 6 to 8 acres (2.4 to 3.2 ha). That size is a Plot setting, not a standard. Where cash in lieu takes the land requirement to nothing, a park the planner has drawn is its own requirement. The range is meant to capture urban land, where the municipality provides for the alternative rate or cash in lieu. Read for the build: under 6 acres (2.4 ha) Plot always raises the suggestion; between 6 and 8 acres (2.4 to 3.2 ha) it raises it where the loaded municipal rule provides for the alternative rate or cash in lieu.
 - **B2. Pond and school.** Enlarging either has no benefit. In order: move the lane; re-space streets that are free or directed; blend the land into adjoining lots; join the pond or school only where nothing else gives a legal, regular result.
 - **B2a. One tolerance everywhere.** The first layout keeps to the same tolerance as the allocation step. The older allowances that let a block take 15% and an open block 60% of leftover land are withdrawn.
 - **B3. Civic requirements are hard.** Park, school and pond requirements are met first and are not traded against yield.
@@ -2665,7 +2680,6 @@ These are the maintainer's decisions. Where an earlier passage says otherwise, t
 
 ### 27.G Open
 Only these are open. A question not listed here is answered in 27.I or in the section itself.
-- What makes a small site "constrained" when cash in lieu is suggested (B1a), and whether one size or the 6 to 8 acre range is used.
 - Alert thresholds and score weights.
 - When the allocation step is switched on in the app.
 - Plans that change when a site is turned or nudged. This is a fault to fix, not a question for the maintainer.
@@ -2675,10 +2689,10 @@ Only these are open. A question not listed here is answered in 27.I or in the se
 |---|---|
 | A1 | On request only (26.19), not in the first layout and not switched on in the app |
 | A2 | In part. Long lots are no longer handed back (26.4). The 45 m default and the grace no longer limit a row or a rear lane in the allocation step (26.19); in the first layout they still do. The cutter's least depth is the front and rear setbacks plus one building depth for every housing type (`design.gate.buildDepth`), not the type's own house. The block search uses 0.8 of the preferred depth. Shorter lots are not scored |
-| A4a | In part. The first layout splits a lot with twice the frontage and area it needs (7.3), and 26.19 shares large lots out again. Before the change of 31 December to 26.19, 38 of the 73 lots over twice the median on the test sites still have street front enough for two, and plain straight cuts would divide 15 of them |
+| A4a | Built in the allocation step (26.19), by street front against what each kind wants. The first layout splits a lot with twice the frontage and area it needs (7.3), and 26.19 shares large lots out again. Before the change of 31 December to 26.19, 38 of the 73 lots over twice the median on the test sites still have street front enough for two, and plain straight cuts would divide 15 of them |
 | A3 | On request (26.19), for the rear lane and for rows that reach the land behind them. Every block today has one mix of homes, so two rows that want different depths meet only where a block's pieces are set out line by line. `shareDepth` covers that case and is tested by itself |
 | A4 | Built, in the allocation step (26.19) |
-| A4b | The allocation step prefers plans without such lots. They are still reported in a count of their own and do not stop a plan |
+| A4b | Built in the allocation step (26.19): such lots are repaired where a repair is found, and a plan that still has one is not given back. The first layout still marks them only |
 | A5 | Not built. The settings carry no source of this kind |
 | B1 | In part, on request (26.19), at 10%. The parkland required is not compared before a park grows |
 | B1a | Not built. A new project starts with Toronto's rule selected |
@@ -2711,3 +2725,15 @@ The maintainer has answered these. Read this list before asking a question. If s
 | A block is too deep: lots or streets first? | Streets first where they may move. Fixed streets stay exactly where they are | C1, C2 |
 | Do the default measures include walking distance? | Yes | E2 |
 | Is money in the score? | Not for now | E3 |
+| Is the pro forma in scope? | No. Geometry first | E3 |
+| Who suggests cash in lieu of parkland, and when? | Plot suggests it and the planner decides, for small subdivisions under about 6 to 8 acres. The range is the answer, and no further definition of "constrained" is needed | B1a |
+| Are park, school and pond requirements traded against yield? | No. They are hard and met first | B3 |
+| With streets fixed, what comes after deepening lots? | A lane or court, where it is elegant and a lot of land is unaccounted for | C2 |
+| What is a directed street? | One whose place and role the planner has given. It keeps its connections and role, and its exact line may flex | C1 |
+| What is the last resort where lots must still be large? | Spread the land over many lots, switch the kind of home, or make a few large regular lots on a street. Not more park | A3, B1 |
+| May unit count, mix and park size move? | Yes, inside tolerances the planner sets. Beyond them Plot shows a proposal | A5 |
+| Is lot size the planner's variable? | Yes. One preferred depth for each kind of home, and changing it can move street spacing where streets are free | A5 |
+| Is Plot to be an optimiser? | Yes. The best plan it can prove for the planner's aim, the distance from the best possible where that can be proven, and "unknown" where it cannot | D1 |
+| One score or separate measures? | One score inside, after the hard rules. Measures are shown separately | E1 |
+| How is efficiency measured? | In physical terms, not dollars: road against yield, infrastructure against saleable land | E2 |
+| Does a conservation subdivision earn a premium in the score? | Yes, where the form is properly achieved. The planner enters the figure | F |
