@@ -2576,7 +2576,10 @@ A plan is to start sound: every lot on a street, no land that belongs to nothing
 2. **Lots.** What is left goes to the lots beside it, by whole rows, corners and halves. Every lot is measured again by the rules.
 3. **A park beside it.** What no lot can hold goes with the park, up to what the park may grow. Where there is more, the park takes its part from one end or the middle, and the lots take the rest.
 4. **The rear lane.** Where that is not enough, and first beside a pond, school or parcel, the rear lane along the land is moved toward the block so the lots across the lane take the land as plain depth. It is tried up to the block, 1 m and 2 m short of it, and only as far as leaves what the block may take. What then lies between block and lane is settled before a lot is drawn.
-5. **The largest lots** are opened and shared out again where that makes the lots more even.
+5. **Rows and rear lanes that reach all of the land (2026-12-31).** The block is laid out again with `allLand` set, and taken through 1 to 4 the same way. A rear lane stands where both rows are the same percentage off the depth they aim for (`shareDepth`, `src/principles/lotSize.ts`), rows run as deep as it takes to use the land behind them, and land behind a lane is charged for when the lane is chosen. It is tried where land is left, or where rear lanes may be placed and a lot is more than half over the size it wants. `allLand` is saved with the project. A greatest depth the person fixed still holds: one typed as exactly 45 m cannot be told from the usual depth, and is read as that.
+6. **Lots far from the size they want**, beside lots that could take some of their land, are opened one at a time and shared out again. What sharing could gain is worked out first, and a lot is opened only where that is more than half the size it wants. Four in a row with nothing gained ends it.
+
+**One comparison** makes every choice here: fewest lots that break a rule or have no street, then least land left, then fewest lots no house fits, then least land added to a pond or a school, then the lots that differ between the two plans nearer the size they want. That last is the squared difference from the wanted size over the wanted size, added over those lots, with the worst lot as tie-break (27.A4). Land behind a neighbour's lot, not behind the lot's own front, counts against it square metre for square metre. A lot both plans share says nothing, so lots elsewhere on a site do not change the verdict.
 
 A plan is taken only if it comes out the same when laid out from its saved form.
 
@@ -2667,11 +2670,15 @@ Only these are open. A question not listed here is answered in 27.I or in the se
 | Part | State |
 |---|---|
 | A1 | On request only (26.19), not in the first layout and not switched on in the app |
-| A2 | In part. Long lots are no longer handed back (26.4). The 45 m default and the grace still limit how deep a row is cut, and where a rear lane may go. The cutter's least depth is the front and rear setbacks plus one building depth for every housing type (`design.gate.buildDepth`), not the type's own house. The block search uses 0.8 of the preferred depth. Shorter lots are not scored |
-| A4a | In part. The first layout splits a lot with twice the frontage and area it needs (7.3), and 26.19 opens lots over 2.5 times the median. After both, 38 of the 73 lots over twice the median on the test sites still have street front enough for two, and plain straight cuts would divide 15 of them |
-| A3, A4 | Not built. 26.19 still opens the largest lots by 2.5 times the median, and keeps a change by a 2% test on the whole plan |
+| A2 | In part. Long lots are no longer handed back (26.4). The 45 m default and the grace no longer limit a row or a rear lane in the allocation step (26.19); in the first layout they still do. The cutter's least depth is the front and rear setbacks plus one building depth for every housing type (`design.gate.buildDepth`), not the type's own house. The block search uses 0.8 of the preferred depth. Shorter lots are not scored |
+| A4a | In part. The first layout splits a lot with twice the frontage and area it needs (7.3), and 26.19 shares large lots out again. Before the change of 31 December to 26.19, 38 of the 73 lots over twice the median on the test sites still have street front enough for two, and plain straight cuts would divide 15 of them |
+| A3 | On request (26.19), for the rear lane and for rows that reach the land behind them. Every block today has one mix of homes, so two rows that want different depths meet only where a block's pieces are set out line by line. `shareDepth` covers that case and is tested by itself |
+| A4 | Built, in the allocation step (26.19) |
+| A4b | The allocation step prefers plans without such lots. They are still reported in a count of their own and do not stop a plan |
 | A5 | Not built. The settings carry no source of this kind |
-| B1 | On request (26.19), at 10% |
+| B1 | In part, on request (26.19), at 10%. The parkland required is not compared before a park grows |
+| B1a | Not built. A new project starts with Toronto's rule selected |
+| B2a | Not built. The first layout still has its own limits |
 | B2 | In part, on request. The lane is moved first. Streets are not re-spaced. A pond or school can take up to 10%, before every arrangement of the lots has been tried |
 | B3 | In part. Blocks asked for are placed first; nothing trades them against yield |
 | C1, C2 | Free and fixed only. Moving streets first is offered on request (26.10, 26.18) |
