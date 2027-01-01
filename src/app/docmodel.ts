@@ -226,8 +226,12 @@ export interface Doc {
   lotMix: LotMix;
   /** Deepest lot from a street in metres; null means no limit. */
   maxLotDepth: number | null;
+  /** Whether that depth is fixed (`fixedDepth`). Absent in a project saved before this could be said. */
+  depthFixed?: boolean;
   /** Rows and rear lanes reach all of the land (`reaches`). Absent, the layout is as it always was. */
   allLand?: boolean;
+  /** Saved by the step that shares out the land: the plan was laid out with every block held to the one tolerance (SPEC 27.B2a). */
+  oneTolerance?: boolean;
   relief: ReliefSettings;
   principles: Principles;
   /** Where the project sits on the earth. Local (unreferenced) by default. */
@@ -430,8 +434,10 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.zones = r.zones && typeof r.zones === 'object' && r.zones.id && Array.isArray(r.zones.children)
     ? { ...r.zones, geometry: siteGeometry(merged.boundary) }
     : makeRoot(merged.boundary, merged.mode);
+  if (r.oneTolerance === true) merged.oneTolerance = true; else delete merged.oneTolerance;
   if (r.allLand === true) merged.allLand = true; else delete merged.allLand;
   merged.maxLotDepth = r.maxLotDepth === null ? null : typeof r.maxLotDepth === 'number' && r.maxLotDepth > 0 ? r.maxLotDepth : base.maxLotDepth;
+  if (typeof r.depthFixed === 'boolean' && merged.maxLotDepth !== null) merged.depthFixed = r.depthFixed; else delete merged.depthFixed;
   merged.relief = r.relief && r.relief.default ? { default: r.relief.default, byRule: r.relief.byRule ?? {} } : base.relief;
   merged.principles = mergePrinciples(r.principles);
   merged.georef = sanitiseGeoref(r.georef);

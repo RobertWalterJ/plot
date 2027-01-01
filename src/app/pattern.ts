@@ -26,7 +26,7 @@ import { rowWidth, streetWidth } from './streetWidths.ts';
 import { asMarked, carryPreferred, holdConflicts, holdPreferred, plotAdded } from './decisions.ts';
 import { exactly, movable } from './decisionMarks.ts';
 import type { NeighbourhoodFrame } from '../principles/sharedGrid.ts';
-import { DEFAULTS, reaches } from './defaults.ts';
+import { DEFAULTS, fixedDepth, reaches } from './defaults.ts';
 import { insertLanes, laneLimit, STREET_LOT } from '../principles/lanes.ts';
 import { readWants, ROUND, roundOf, type WantRead } from '../principles/programme.ts';
 import { LANE_CLASSES } from './rulesets.ts';
@@ -368,7 +368,7 @@ export function roundOnStreets(doc: ProposeDoc, streets: readonly Street[], plan
     centrelines: streets.map((s) => ({ id: s.id, points: [...s.points], roadClass: s.roadClass, corner: s.corner ?? DEFAULTS.cornerRadius, ...(s.width ? { ownWidth: s.width } : {}) })),
   }), row = roads.row, land = difference(roads.blocks, [...open, ...all.map((b) => b.polygon)]);
   const width = rowWidth(rules, classes.find((x) => LANE_CLASSES.includes(x)) ?? '') ?? ln?.width ?? laneLimit('width');
-  const lanes = ln?.on ? insertLanes({ ...(reaches(doc) ? { reach: true } : {}), blocks: land, row, width, fixed: { land: all, streetDepth: STREET_LOT * d }, ...(ln.streetsOnly ? { streetsOnly: true } : {}) }).lanes : [];
+  const lanes = ln?.on ? insertLanes({ ...(reaches(doc) ? { reach: true } : {}), ...(fixedDepth(doc) !== null ? { deepest: fixedDepth(doc)! } : {}), blocks: land, row, width, fixed: { land: all, streetDepth: STREET_LOT * d }, ...(ln.streetsOnly ? { streetsOnly: true } : {}) }).lanes : [];
   return of.map((b) => readWants(b.round ?? [], roundOf(polygon([...b.ring]), { row, land, most: laneLimit('lotDepth.max'), lanes: lanes.map((l) => ({ polygon: l.polygon, line: l.centreline })) })));
 }
 

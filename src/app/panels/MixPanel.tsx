@@ -1,3 +1,4 @@
+import { fixedDepth } from '../defaults.ts';
 import { recalculatePlan } from '../projectActions.ts';
 import { keepShares } from '../blockProgramme.ts';
 import { PlanOptions } from './PlanOptions.tsx';
@@ -78,6 +79,10 @@ export function MixPanel() {
       </label>
       <p className="muted small">One kind of home along each side of a block, at one standard width. Corner and end lots take the width left over.</p>
       <Num label="Lot depth limit (m), blank for none" value={doc.maxLotDepth ?? undefined} onChange={(v) => setDepth(v ?? null)} testid="max-depth" />
+      {doc.maxLotDepth !== null && <label className="check">
+        <input type="checkbox" checked={fixedDepth(doc) !== null} onChange={(e) => setDepth(doc.maxLotDepth, e.target.checked)} data-testid="depth-fixed" />
+        <span>No lot deeper than this, even to use the land behind</span>
+      </label>}
       {mix.typologies.map((t, i) => (
         <fieldset key={t.id} data-testid="typology">
           <legend><span className="swatch" style={{ background: typologyFill(i) }} /> {t.label ?? t.id}</legend>

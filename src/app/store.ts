@@ -191,7 +191,7 @@ function putPoints(get: () => Store, set: (s: Partial<Store>) => void, label: st
 /** What a street proposal reads of the project: a change to any of it while the streets are drawn makes the answer out of date. */
 /** A map layer belongs to the place it was read at: it goes when the site is moved. What was drawn or read from the ground stays. */
 const unmapped = (doc: Doc): Partial<Doc> => (doc.hazards.features.some((f) => f.by === 'map') ? { hazards: { ...doc.hazards, features: doc.hazards.features.filter((f) => f.by !== 'map') } } : {});
-const READ_FOR_STREETS = ['boundary', 'streets', 'accessPoints', 'principles', 'lotMix', 'openSpace', 'brief', 'planned', 'points', 'centres', 'maxLotDepth', 'frames', 'edges', 'landEdges'] as const;
+const READ_FOR_STREETS = ['boundary', 'streets', 'accessPoints', 'principles', 'lotMix', 'openSpace', 'brief', 'planned', 'points', 'centres', 'maxLotDepth', 'depthFixed', 'frames', 'edges', 'landEdges'] as const;
 
 /** Draw streets, in the background on a large site. If the project changes meanwhile the request is made again; on another site it is dropped. */
 function layStreets(get: () => Store, set: (s: Partial<Store>) => void, doc: Doc, preset: PatternPreset, parentId: string | undefined, again: () => void, done: (r: ReturnType<typeof curvedStreets>) => void, only?: Pt) {
@@ -402,7 +402,7 @@ interface Store {
   setStreetCurve: (b: boolean) => void;
   /** Place a street point: a normal node, or (curve mode or Alt) the through point and then the end of an arc. */
   placeStreetPoint: (p: Pt, curve: boolean) => void;
-  setMaxLotDepth: (d: number | null) => void;
+  setMaxLotDepth: (d: number | null, fixed?: boolean) => void;
   setRelief: (label: string, relief: Doc['relief'], key?: string) => void;
   saveScenario: (name: string) => void;
   noteScenario: (id: string, note: string) => void;
@@ -820,7 +820,7 @@ export const useStore = create<Store>((set, get) => ({
     const arc = arcThrough(last, streetVia, p, DEFAULTS.arcSpacing);
     set({ streetDraft: [...streetDraft, ...arc.slice(1)], streetVia: null, streetHasArc: true });
   },
-  setMaxLotDepth: (d) => get().run('Lot depth limit', { maxLotDepth: d }, 'maxdepth'),
+  setMaxLotDepth: (d, fixed = d !== null) => get().run('Lot depth limit', { maxLotDepth: d, depthFixed: fixed }, 'maxdepth'),
   setRelief: (label, relief, key = label) => get().run(label, { relief }, key),
   saveScenario: (name) => {
     const { doc, sub, fromVersion, exportSettings } = get(), list = addScenario(get().scenarios, name, doc);

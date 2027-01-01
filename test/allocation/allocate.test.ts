@@ -29,7 +29,8 @@ it('names the source of the parkland a plan has to have', () => {
   const d = blockDoc(BLOCKS.park), p = planOf({ ...d, brief: [{ id: 'k', use: 'park', count: 1, area: 2000 }] } as typeof d); expect(parklandOf(p).needs).toEqual({ area: 2000, from: 'the brief' }); expect(parklandOf(planOf({ ...d, yield: { ...d.yield, parkland: { ...d.yield.parkland, policy: 'planning-act' } } })).needs!.from).toBe('the Planning Act rate');
   expect(parklandOf(planOf({ ...d, yield: { ...d.yield, parkland: { ...d.yield.parkland, policy: 'toronto' } } })).needs!.from).toBe('the municipal parkland rule');
 }, 60_000);
-it('states what a parcel took in the first layout as well, and counts it in what it may grow', () => {
-  const a = allocateAll(planOf(blockDoc(BLOCKS.corner))), j = a.joined!; expect(j.map((x) => x.id)).toEqual(['m']);
-  expect(j[0]!.area).toBeCloseTo(2740.7, 0); expect(j[0]!.took).toBeGreaterThan(1200); expect(j[0]!.share).toBeGreaterThan(0.4); expect(j[0]!.within).toBe(false);
+// Until 2027-01-01 the first layout gave this parcel 45% more land. It now holds to the one tolerance from the start (SPEC 27.B2a).
+it('lets a parcel take no more in the first layout than it may grow, and states what it took', () => {
+  const a = allocateAll(planOf(blockDoc(BLOCKS.corner)));
+  for (const j of a.joined!) { expect(j.share).toBeLessThanOrEqual(0.1 + 1e-3); expect(j.within).toBe(true); } expect(a.now.land).toBeLessThan(1);
 }, 60_000);

@@ -2,7 +2,7 @@
  * The settings behind the numbers of a plan, so a result can be repeated: the same project with the same settings gives
  * the same plan. Shown beside the statistics.
  */
-import { DEFAULTS } from './defaults.ts';
+import { DEFAULTS, fixedDepth } from './defaults.ts';
 import { defaultPresetIds, type Doc } from './docmodel.ts';
 import { loadCombined } from './rulesets.ts';
 import { EDGE_LABEL } from '../principles/siteEdges.ts';
@@ -20,7 +20,7 @@ export function planSettings(doc: Doc): PlanSetting[] {
     { label: 'Rules', value: [...from].map(([d, n]) => `${d} (${n} rule${n === 1 ? '' : 's'})`).join('; ') || 'none loaded' },
     { label: 'Housing mix', value: `${types.map((t) => `${t.label ?? t.id} ${pct((100 * t.share) / all)}${t.targetFrontage ? `, ${t.targetFrontage} m wide` : ''}`).join('; ')} (shares of ${doc.lotMix.mixBasis === 'frontage' ? 'street front' : 'homes'})` },
     { label: 'Street layout', value: STYLE[doc.principles.layout.style] ?? doc.principles.layout.style },
-    { label: 'Lot depth', value: `aims for ${DEFAULTS.lotDepth} m, at most ${doc.maxLotDepth === null ? 'any' : `${doc.maxLotDepth} m`}` },
+    { label: 'Lot depth', value: `aims for ${DEFAULTS.lotDepth} m, at most ${doc.maxLotDepth === null ? 'any' : `${doc.maxLotDepth} m`}${fixedDepth(doc) === null ? '' : ', fixed'}` },
     { label: 'Rear lanes', value: on(doc.principles.lanes.on) },
     { label: 'Regular lot rows', value: on(!!doc.lotMix.regular) },
     { label: 'Sides of the site', value: edges.length ? edges.map((e) => EDGE_LABEL[e.use]).join('; ') : 'homes back onto every side' },

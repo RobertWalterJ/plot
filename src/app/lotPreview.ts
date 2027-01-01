@@ -3,7 +3,7 @@ import { bounds, pointInPolygon, polygonArea, type Pt, type Ring } from '../geom
 import { cellPolygon, editable, layOver } from '../generators/lots/hand.ts';
 import { measureLots, type Lot } from '../generators/lots/index.ts';
 import { mainRowType } from '../principles/mainRows.ts';
-import { DEFAULTS } from './defaults.ts';
+import { DEFAULTS, fixedDepth } from './defaults.ts';
 import { bindingFor, type Doc } from './docmodel.ts';
 import { editLots, type LotEdit, type PieceRef } from './lotEdits.ts';
 import { loadCombined } from './rulesets.ts';
@@ -37,7 +37,7 @@ export function previewLots(doc: Doc, sub: { fabric?: FabricResult; roads?: Road
   const over = layOver({
     lots, remnants, cells: r.cells, fixed: [], typologies, blockOf: () => ({ index: 1, id: block }),
     measure: (shapes) => measureLots({
-      row: roads.row, typologies, rules, mode: binding.mode, resolveOptions: { settings: binding.settings, overrides: binding.overrides }, maxLotDepth: doc.maxLotDepth ?? undefined, lotDepth: DEFAULTS.lotDepth,
+      row: roads.row, typologies, rules, mode: binding.mode, resolveOptions: { settings: binding.settings, overrides: binding.overrides }, maxLotDepth: doc.maxLotDepth ?? undefined, ...(fixedDepth(doc) !== null ? { exactDepth: true } : {}), lotDepth: DEFAULTS.lotDepth,
       lanes: f.lanes, walkways: f.walkways, buildingKeepClear: surveyGeneratorInputs(doc.survey, fixedStreetClass(doc)).buildingKeepClear, lotLineOverrides: doc.lotLineRoles,
     }, shapes),
   });

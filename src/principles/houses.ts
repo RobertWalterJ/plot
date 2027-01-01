@@ -355,6 +355,8 @@ function lotOf(lot: HouseLot, p: HouseParams): Tried {
   if (!t) { const site = siteOf(lot); of.set(lot, (t = { site, type: typeOf(lot.kind), room: site ? widthBetweenYards(site) : 0, spots: new Map() }));
     // A lot on a lane takes only a lane home: no garage in the house and no driveway on the street.
     if (lot.lines.some((l) => l.lane)) t.type = laneType(lot.kind);
+    // The home at the end of an attached row, with the lane along its side and not behind it, takes its driveway from the street as the rest of its row does, where no lane home fits.
+    if (site && lot.kind !== 'detached' && lot.lines.some((l) => l.lane) && !lot.lines.some((l) => l.lane && l.role === 'rear') && !takesAny(t, p)) of.set(lot, (t = { ...t, type: typeOf(lot.kind), spots: new Map() }));
   }
   return t;
 }

@@ -35,7 +35,7 @@ import { eachInFrame, inFrame, type SiteFrame } from '../geometry/siteFrame.ts';
 import { lotStepsIn, madeIn } from '../generators/lots/inFrame.ts';
 import { walk, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode, OverrideLayer, Violation } from '../rules/index.ts';
-import { DEFAULTS, reaches } from './defaults.ts';
+import { DEFAULTS, fixedDepth, GROWTH, reaches } from './defaults.ts';
 import { heldMixes, type AreaMix, bindingFor, blockMixOf, centrelinesOf, siteGeometry, blocksWithProgram, syncBlocks, type Doc } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { patternLayout } from '../principles/layout.ts';
@@ -88,8 +88,8 @@ import { MAIN_ROW_ID, mainRowType, takesRows, workSpace } from '../principles/ma
 import { curbOf } from './streetModel.ts';
 import { amenityNeed, amenityViolations, edgeOf, type AmenityNeed, type HomeKind } from '../principles/amenity.ts';
 import { laneStandard, loadCombined, loadTown, projectTown, townOf } from './rulesets.ts';
-import { PPU_CATEGORY } from './yieldRun.ts';
-import { personsPerUnit, torontoPpuRules } from '../yield/index.ts';
+import { parkAsked, parklandFor, PPU_CATEGORY } from './yieldRun.ts';
+import { computeParkland, personsPerUnit, torontoPpuRules } from '../yield/index.ts';
 
 /** What a zone runs with: the ruleset, option choices, override layers and mode. */
 export interface Binding {
@@ -175,6 +175,8 @@ export interface BlockJob {
 /** Planning principles for one run (SPEC section 9); a null section is off. */
 export interface PrinciplesRequest {
   siteArea: number;
+  /** The parkland the plan has to have: what the brief asks for (m2), or 0 and the rule the project uses. */
+  parkland?: { asked: number; rule: Doc['yield']['parkland'] };
   /** Street centrelines, for the pedestrian network. */
   streets: MoveLine[];
   midblock: { maxBlockLength: number; walkwayWidth: number } | null;
@@ -217,6 +219,10 @@ export interface FabricRequest {
   parkingParams: ParkingParams;
   /** Design choice: deepest lot from a street (m); omit for no limit. */
   maxLotDepth?: number;
+  /** The land is shared out after this layout, so no block grows past the one tolerance (GROWTH). */
+  oneTolerance?: boolean;
+  /** The person fixed that depth (LotInput.exactDepth). */
+  exactDepth?: boolean;
   /** Rows and rear lanes reach all of the land (LotInput.reach). */
   reach?: boolean;
   /** Design choices: lot depth to aim for where a typology gives none (m), and the deepest a lot may be for its frontage. */
@@ -451,11 +457,14 @@ const RESERVED_LOSS = 1e-7;
 const PARK_CROSSING = resolve(WALKWAY_DEFAULTS, 'design.walkway.park.crossing').value;
 /** Fewer lots than this on the land beside a placed block, some of them poor, and the block takes the land. A design setting. */
 const FEW_LOTS = 4;
-/** The most a placed block grows by taking the leftover land beside it, as a share of its size. A design setting. */
+/**
+ * What a placed block may grow by taking the leftover land beside it, as a share of its size, in an ordinary layout. Design settings.
+ * Where the land is then shared out (`oneTolerance`), none of these holds: every block keeps to GROWTH, and what it leaves goes to the lots (SPEC 27.B2a).
+ */
 const BLOCK_TAKES = 0.15;
-/** The same for open blocks (park, school, civic site, pond, land held for later): a block takes the shape of the land between the streets and lots round it, so only its size is held. A design setting. */
+/** The same for open blocks (park, school, civic site, pond, land held for later): a block takes the shape of the land between the streets and lots round it, so only its size is held. */
 const OPEN_TAKES = 0.6;
-/** The same for a built block taking a piece wide enough to build or plant on: a block need not be a rectangle. How much it grows, and how much less of its convex hull it may fill. Design settings. */
+/** The same for a built block taking a piece wide enough to build or plant on: a block need not be a rectangle. How much it grows, and how much less of its convex hull it may fill. */
 const BLOCK_ODD = 0.25, BLOCK_LEG = 0.3;
 /** Half the narrowest part an open block may have (m), so it never runs out in a strip nobody can use, and the share of the land it takes that may be narrower. Design settings. */
 const OPEN_NECK = 5, OPEN_THIN = 0.12;
@@ -478,7 +487,7 @@ export function lotMeasure(q: FabricRequest, lanes: FabricResult['lanes'], walkw
   const measure = (shapes: readonly LotShape[]) => shapes.map((sh): Lot | null => {
     const b = blockOf(labelPoint(sh.polygon)), j = b && blocks[b.index - 1]!.binding; if (!j) return null;
     const rules = loadCombined(j.presetIds);
-    return measureLots({ row: q.row, typologies: inZones(rules, typologies), rules, mode: j.mode, resolveOptions: { settings: j.settings, overrides: j.overrides }, maxLotDepth: q.maxLotDepth, ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides }, [sh])[0]!;
+    return measureLots({ row: q.row, typologies: inZones(rules, typologies), rules, mode: j.mode, resolveOptions: { settings: j.settings, overrides: j.overrides }, maxLotDepth: q.maxLotDepth, ...(q.exactDepth ? { exactDepth: true } : {}), ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides }, [sh])[0]!;
   });
   return { typologies, measure, blockOf };
 }
@@ -610,7 +619,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // Rear lanes (SPEC 7.5) are laid through whole blocks. Walkways then cross the blocks, and the lanes come out of both.
   if (pr?.lanes && lotJobs.length) {
     const set = (j: BlockJob) => (j.area ? q.areaMixes![j.area - 1]!.lanes : undefined), want = lotJobs.filter((j) => !arranged(j) && (pr.lanes!.blocks[j.id] ?? pr.lanes!.all) && set(j) !== 'none'), whole = want.flatMap((j, i) => (set(j) === 'whole' ? [i] : []));
-    const r = once('lanes', { blocks: want.map((j) => j.polygon), ...(whole.length ? { whole } : {}), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}), ...(pr.lanes.streetsOnly ? { streetsOnly: true } : {}), ...(q.reach ? { reach: true } : {}) }, insertLanes);
+    const r = once('lanes', { blocks: want.map((j) => j.polygon), ...(whole.length ? { whole } : {}), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}), ...(pr.lanes.streetsOnly ? { streetsOnly: true } : {}), ...(q.reach ? { reach: true } : {}), ...(q.exactDepth ? { deepest: q.maxLotDepth! } : {}) }, insertLanes);
     lanes = r.lanes.map((l) => ({ ...l, zone: want[l.block]!.id }));
     const why = new Map<string, number>();
     // Scraps of land beside a fixed block are not blocks a lane could serve.
@@ -711,7 +720,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const b = jobs[0]!.binding, rules = loadCombined(b.presetIds);
     return {
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, jobs[0]!.rows ? [mainRowType(q.typologies)] : own?.typologies ?? q.typologies), mixBasis: own?.mixBasis ?? q.mixBasis, rules, mode: b.mode,
-      resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, ...(q.regular ? { regular: true } : {}), ...(q.shares ? { steady: true } : {}),
+      resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, ...(q.exactDepth ? { exactDepth: true } : {}), ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, ...(q.regular ? { regular: true } : {}), ...(q.shares ? { steady: true } : {}),
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides, cache,
       openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
       ...(held.length ? { pinned: held } : {}),
@@ -741,6 +750,17 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   const asked = new Map(remnants.filter((r) => r.planned && grows(r)).map((r) => [r, polygonArea(r.polygon)]));
   // The person's own limit comes before how much Plot would let a block grow.
   const limits = new Map((q.principles?.reserved ?? []).flatMap((r) => (r.planned?.most ? [[r.planned.id, r.planned.most] as const] : []))), limit = (x: (typeof remnants)[number], most: number) => { const own = asked.get(x)!, share = heldNow.get(x.planned!) === 'place' ? 1 + BLOCK_SEARCH.area : most; return Math.min(own * share, Math.max(own, limits.get(x.planned!) ?? Infinity)); };
+  /** How much a block may grow here. */
+  const upTo = (usual: number): number => (q.oneTolerance ? GROWTH : usual);
+  /**
+   * Whether a park may take a piece: only while the plan's parkland, with it, is within the tolerance of what it has to have (SPEC 27.B1).
+   * The homes read are those laid out so far, so the need is never read too high. Rounding is not land taken.
+   */
+  const parkMay = (x: (typeof remnants)[number], land: Polygon): boolean => {
+    const k = q.oneTolerance ? q.principles?.parkland : undefined; if (x.use !== 'park' || !k || polygonArea(land) <= BLOCK_SEARCH.area * (asked.get(x) ?? polygonArea(x.polygon))) return true;
+    const need = k.asked || computeParkland({ ...parklandFor({ parkland: k.rule }, totalArea(q.row)), siteAreaM2: q.principles!.siteArea, residentialUnits: lots.reduce((n, l) => n + l.units, 0), residentialGfaM2: 1 }).landM2;
+    return !need || totalArea(remnants.filter((r) => r.use === 'park').map((r) => r.polygon)) + polygonArea(land) <= (1 + GROWTH) * need;
+  };
   const fullness = (p: Polygon) => polygonArea(p) / polygonArea({ outer: convexHull(p.outer), holes: [] });
   const beside = (land: Polygon) => {
     const grown = offset([land], RESERVED_HAIRLINE);
@@ -752,7 +772,8 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   const joinBlock = (land: Polygon, most: number, less = BLOCK_SQUARE, whenUsable = false): boolean => beside(land).some((x) => {
     const u = bridged(x.polygon, land, othersOf(x.polygon, land)), whole = u[0];
     if (!whole || totalArea(u.slice(1)) > RESERVED_LOSS || whole.holes.length > x.polygon.holes.length) return false;
-    if (x.use && OPEN_BLOCKS.includes(x.use)) { if (polygonArea(whole) > limit(x, Math.max(most, 1 + OPEN_TAKES)) || !usable(whole, land)) return false; }
+    if (!parkMay(x, land)) return false;
+    if (x.use && OPEN_BLOCKS.includes(x.use)) { if (polygonArea(whole) > limit(x, q.oneTolerance ? most : Math.max(most, 1 + OPEN_TAKES)) || !usable(whole, land)) return false; }
     else if (polygonArea(whole) > limit(x, most) || fullness(whole) < fullness(x.polygon) - less) return false;
     if (whenUsable && !usable(whole, land)) return false;
     x.polygon = whole;
@@ -761,10 +782,10 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // The end of a street block left beside a placed block, too small or thin for proper lots, goes to the placed block
   // before the lots are cut: a few lots tried on it say which it is.
   if (asked.size && q.typologies.length && !q.as) for (const j of [...lotJobs].sort((a, b) => polygonArea(a.polygon) - polygonArea(b.polygon))) {
-    if (!beside(j.polygon).some((x) => polygonArea(j.polygon) <= asked.get(x)! * BLOCK_SEARCH.over)) continue;
+    if (!beside(j.polygon).some((x) => polygonArea(j.polygon) <= asked.get(x)! * upTo(BLOCK_SEARCH.over))) continue;
     const t: LotResult = yield* lotStepsIn({ ...lotInput([j]), startNumber: 1 }, q.frame);
     const poor = t.remnants.some((r) => (!r.use && !r.could) || r.reason === OPEN_SPACE_CANDIDATE) || t.lots.some((l) => l.status === 'action' || tookLand(l));
-    if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + BLOCK_SEARCH.over, BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
+    if ((!t.lots.length || (poor && t.lots.length < FEW_LOTS)) && joinBlock(j.polygon, 1 + upTo(BLOCK_SEARCH.over), BLOCK_WHOLE)) lotJobs = lotJobs.filter((x) => x !== j);
   }
 
   const trails = [...inParks, ...byPonds], parkPaving = trails.flatMap((x) => x.paving), network: NetLine[] = pr ? [...linesFor(pr.streets, 'walk').map(({ closures: _, ...l }) => l), ...edgeLines, ...walkLines, ...trails.flatMap((x) => x.lines)] : [];
@@ -856,7 +877,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const t = pr!.tod!;
     const layout = patternLayout({
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, q.typologies), mixBasis: q.mixBasis, rules, mode: b.mode,
-      resolveOptions, maxLotDepth: q.maxLotDepth, ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, network,
+      resolveOptions, maxLotDepth: q.maxLotDepth, ...(q.exactDepth ? { exactDepth: true } : {}), ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, network,
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides,
       tod: { station: pr!.station!, coreDistance: t.coreDistance, edgeDistance: t.edgeDistance, apartmentDistance: t.apartmentDistance, coreMix: t.coreMix, edgeMix: t.edgeMix },
       massing: pr!.massing,
@@ -904,7 +925,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const strip = !offset([r.polygon], -(q.lotDepth ?? 0) / 2).length;
     const home = remnants.map((o) => ({ o, touch: o !== r && grows(o) && (strip || (o.use === 'conservation' && !o.kept)) && o.kind === 'block' && o.use && OPEN_LAND.includes(o.use) ? totalArea(intersection(grown, [o.polygon])) : 0 }))
       .filter((x) => x.touch > 0).sort((a, b) => b.touch - a.touch)
-      .find(({ o }) => { const u = bridged(o.polygon, r.polygon, othersOf(o.polygon, r.polygon)); if (!u.length || totalArea(u.slice(1)) > RESERVED_LOSS) return false; o.polygon = u[0]!; return true; });
+      .find(({ o }) => { const u = bridged(o.polygon, r.polygon, othersOf(o.polygon, r.polygon)); if (!u.length || totalArea(u.slice(1)) > RESERVED_LOSS) return false; if (q.oneTolerance && o.use !== 'conservation' && (!parkMay(o, r.polygon) || polygonArea(u[0]!) > (1 + GROWTH) * (asked.get(o) ?? polygonArea(o.polygon)))) return false; o.polygon = u[0]!; return true; });
     if (home) remnants.splice(i, 1);
     else remnants[i] = { ...r, kind: 'remnant', reason: strip ? 'Land behind the lots with no open space block beside it to join: give it to a lot or a block by hand.' : UNREACHED_LAND };
   }
@@ -989,7 +1010,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // share, while the block stays one plain shape and near the size asked for: a strip beside the apartments is more of
   // the apartment block, not land left over (SPEC Phase 17).
   for (const r of [...remnants].filter((x) => !x.planned && ((!x.use && !x.could) || x.reason === OPEN_SPACE_CANDIDATE)).sort((a, b) => polygonArea(b.polygon) - polygonArea(a.polygon))) {
-    if (joinBlock(r.polygon, 1 + BLOCK_TAKES) || joinBlock(r.polygon, 1 + BLOCK_ODD, BLOCK_LEG, true)) remnants.splice(remnants.indexOf(r), 1);
+    if (joinBlock(r.polygon, 1 + upTo(BLOCK_TAKES)) || joinBlock(r.polygon, 1 + upTo(BLOCK_ODD), BLOCK_LEG, true)) remnants.splice(remnants.indexOf(r), 1);
   }
   /** Where the public walkways across the blocks end at a placed block. */
   const walkEnds = (block: Polygon) => walkways.flatMap((w) => intersection(offset(w.polygon, 0.2), [block]).filter((c) => polygonArea(c) > 0.05).map((c) => centroid(c.outer)));
@@ -1391,7 +1412,7 @@ export function buildPrinciples(doc: Doc, roads: RoadResult): PrinciplesRequest 
   const kept = new Set((doc.survey ? surveyGeneratorInputs(doc.survey, fixedStreetClass(doc)).fixedStreets : []).map((f) => f.id));
   const shut = new Map(doc.streets.map((s) => [s.id, s.closures]));
   return {
-    siteArea: roads.metrics.siteArea,
+    siteArea: roads.metrics.siteArea, ...(doc.brief && doc.yield ? { parkland: { asked: parkAsked(doc.brief), rule: doc.yield.parkland } } : {}),
     ...(doc.nearbyHomes ? { nearbyHomes: doc.nearbyHomes } : {}),
     streets: roads.roads.map((r) => ({ id: r.id, points: r.centreline, kind: 'street' as const, width: r.width, curb: curbOf(doc, r, kept.has(r.id)), ...(shut.get(r.id) ? { closures: shut.get(r.id)! } : {}) })),
     midblock: p.midblock.on ? { maxBlockLength: blockLimit(doc), walkwayWidth: p.midblock.walkwayWidth } : null,
@@ -1464,7 +1485,7 @@ export function fabricAsked(doc: Doc, roads: RoadResult, blocks: readonly BlockJ
     mixBasis: doc.lotMix.mixBasis, ...(doc.blockShares ? { shares: { given: programmeAsked(doc) } } : {}),
     parkingParams: toParkingParams(doc.params),
     maxLotDepth: doc.maxLotDepth ?? undefined,
-    ...(reaches(doc) ? { reach: true } : {}),
+    ...(doc.oneTolerance ? { oneTolerance: true } : {}), ...(fixedDepth(doc) !== null ? { exactDepth: true } : {}), ...(reaches(doc) ? { reach: true } : {}),
     lotDepth: DEFAULTS.lotDepth,
     maxDepthRatio: DEFAULTS.maxDepthRatio,
     regular: doc.lotMix.regular, ...(doc.frame ? { frame: doc.frame } : {}),

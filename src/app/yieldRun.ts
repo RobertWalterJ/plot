@@ -40,7 +40,9 @@ const densityTarget = (id: string): YieldInput['densityTarget'] => {
   return t ? { rules: densityTargetRules(), ruleId: t.ruleId, context: t.context, basis: t.basis } : undefined;
 };
 
-export const parklandFor = (s: YieldSettings, roadM2: number): NonNullable<YieldInput['parkland']> => ({
+/** The parkland the person's brief asks for (m2), or 0 where it gives no size. */
+export const parkAsked = (brief: Doc['brief']): number => brief.filter((b) => b.use === 'park' && (b.least ?? b.area)).reduce((n, b) => n + (b.least ?? b.area)! * b.count, 0);
+export const parklandFor = (s: Pick<YieldSettings, 'parkland'>, roadM2: number): NonNullable<YieldInput['parkland']> => ({
   path: s.parkland.path,
   statute: s.parkland.path === 'subdivision' ? planningActSubdivision() : planningActS42(),
   ...(s.parkland.policy === 'toronto' ? { municipal: torontoParkland() } : {}),

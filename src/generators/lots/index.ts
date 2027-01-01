@@ -101,6 +101,8 @@ export interface LotInput {
   startNumber?: number;
   /** Design choice: deepest lot to cut from a street (m). Land beyond it is left as back land. */
   maxLotDepth?: number;
+  /** The person fixed that depth: no lot runs past it, and there is no grace. */
+  exactDepth?: boolean;
   /** Rows run as deep as it takes to use the land behind them, where the usual depth leaves some (SPEC 27.A2). */
   reach?: boolean;
   /** Design choice: lot depth to aim for (m) where a typology gives none. Defaults to the maximum depth. */
@@ -443,6 +445,8 @@ export const FUTURE_BLOCK = 'Block held for future development: fronts a public 
 const DEEP_LAND = 20;
 /** A lot may run past the maximum lot depth by this share of the target depth (design default, OPEN_QUESTIONS Y15). */
 export const ORPHAN_DEPTH_GRACE = designDefault('design.lot.depthGrace');
+/** The deepest a row may run: past the usual depth by the grace, and never past one the person fixed. */
+const graceOf = (max: number, target: number, exact = false): number => (!Number.isFinite(max) ? Infinity : exact ? max : max + ORPHAN_DEPTH_GRACE * (Number.isFinite(target) ? target : 0));
 
 /**
  * The lot depth the fabric aims for: the deepest target depth among the typologies in the mix,
@@ -709,7 +713,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const rearSet = Math.min(...active.map((t) => resolve(rules, 'lot.setback.rear.min', { zone: t.zone, typology: t.kind, lane: false, lotDepth: Number.isFinite(targetDepth) ? targetDepth : 0 }, ruleOnly).value));
   const minDepth = frontSet + DEFAULT_VALIDITY_PARAMS.buildDepth + rearSet;
   /** How deep a row may run here. A wanted depth, not a limit: a block whose land no row of it reaches is tried again with rows that do (`reachAll`). */
-  let graceDepth = Number.isFinite(maxDepth) ? maxDepth + ORPHAN_DEPTH_GRACE * (Number.isFinite(targetDepth) ? targetDepth : 0) : Infinity;
+  let graceDepth = graceOf(maxDepth, targetDepth, input.exactDepth);
   const cornerExtra = cornerWidening(active, rules, opts) + designDefault('design.lot.cornerExtra');
   // None where the block has a rear lane: its garages open there, and no driveway crosses the street front.
   let driveway = designDefault('design.lot.drivewayFrontage');
@@ -3182,7 +3186,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const cache = input.cache;
   // Held as a mark of the text: every key starts with it, and the rules alone run to many pages.
   const ctxKey = cache ? textHash(JSON.stringify([
-    rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, !!input.reach, input.lotDepth ?? null, !!input.regular, !!input.steady,
+    rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, !!input.exactDepth, !!input.reach, input.lotDepth ?? null, !!input.regular, !!input.steady,
     input.maxDepthRatio ?? null, input.shape ?? null, input.openSpace ?? null, input.openNeighbours ?? [], !!input.runCutter,
     input.keepGroups !== false, input.exclusions ?? [], input.buildingKeepClear ?? [], bands?.mixes ?? [],
   ])) : '';
@@ -3680,7 +3684,7 @@ export interface LotShape { polygon: Polygon; typology: string; block: number; w
  * whose type is not in the mix. A shape with street on two sides fronts the one at `frontAt`, else the one with the
  * fewest rules missed, else the longer.
  */
-export function measureLots(input: Pick<LotInput, 'row' | 'typologies' | 'rules' | 'mode' | 'resolveOptions' | 'shape' | 'lanes' | 'walkways' | 'buildingKeepClear' | 'lotLineOverrides' | 'maxLotDepth' | 'lotDepth' | 'steady'>, shapes: readonly LotShape[]): (Lot | null)[] {
+export function measureLots(input: Pick<LotInput, 'row' | 'typologies' | 'rules' | 'mode' | 'resolveOptions' | 'shape' | 'lanes' | 'walkways' | 'buildingKeepClear' | 'lotLineOverrides' | 'maxLotDepth' | 'exactDepth' | 'lotDepth' | 'steady'>, shapes: readonly LotShape[]): (Lot | null)[] {
   const { rules, mode } = input, active = input.typologies.filter((t) => t.share > 0);
   const keepClear = (input.buildingKeepClear ?? []).filter((p) => p.outer.length >= 3);
   const opts: BuildOpts = { ...(input.resolveOptions ?? {}), shape: { ...DEFAULT_SHAPE_PARAMS, ...input.shape }, row: input.row, ...(input.lanes?.length ? { lanes: input.lanes } : {}), ...(input.walkways?.length ? { walkways: input.walkways } : {}), ...(keepClear.length ? { keepClear: polygonIndex(keepClear) } : {}) };
@@ -3692,7 +3696,7 @@ export function measureLots(input: Pick<LotInput, 'row' | 'typologies' | 'rules'
   const maxDepth = input.maxLotDepth ?? Infinity, targetDepth = designLotDepth(input.typologies, input.lotDepth, maxDepth);
   const minFrontage = Math.min(...active.map((t) => resolve(rules, 'lot.frontage.min', inputsFor(t), { settings: opts.settings }).value));
   const rearSet = Math.min(...active.map((t) => resolve(rules, 'lot.setback.rear.min', { zone: t.zone, typology: t.kind, lane: false, lotDepth: Number.isFinite(targetDepth) ? targetDepth : 0 }, { settings: opts.settings }).value));
-  const chainSettings = (ring: Pt[]) => chainRules(ring, { graceDepth: Number.isFinite(maxDepth) ? maxDepth + ORPHAN_DEPTH_GRACE * (Number.isFinite(targetDepth) ? targetDepth : 0) : Infinity, maxDepth, targetDepth, minDepth: frontSet + DEFAULT_VALIDITY_PARAMS.buildDepth + rearSet, minFrontage, steady: input.steady });
+  const chainSettings = (ring: Pt[]) => chainRules(ring, { graceDepth: graceOf(maxDepth, targetDepth, input.exactDepth), maxDepth, targetDepth, minDepth: frontSet + DEFAULT_VALIDITY_PARAMS.buildDepth + rearSet, minFrontage, steady: input.steady });
   return shapes.map((sh): Lot | null => {
     const t = input.typologies.find((x) => x.id === sh.typology);
     if (!t) return null;
