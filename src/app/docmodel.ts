@@ -226,6 +226,8 @@ export interface Doc {
   lotMix: LotMix;
   /** Deepest lot from a street in metres; null means no limit. */
   maxLotDepth: number | null;
+  /** Rows and rear lanes reach all of the land (`reaches`). Absent, the layout is as it always was. */
+  allLand?: boolean;
   relief: ReliefSettings;
   principles: Principles;
   /** Where the project sits on the earth. Local (unreferenced) by default. */
@@ -428,6 +430,7 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
   merged.zones = r.zones && typeof r.zones === 'object' && r.zones.id && Array.isArray(r.zones.children)
     ? { ...r.zones, geometry: siteGeometry(merged.boundary) }
     : makeRoot(merged.boundary, merged.mode);
+  if (r.allLand === true) merged.allLand = true; else delete merged.allLand;
   merged.maxLotDepth = r.maxLotDepth === null ? null : typeof r.maxLotDepth === 'number' && r.maxLotDepth > 0 ? r.maxLotDepth : base.maxLotDepth;
   merged.relief = r.relief && r.relief.default ? { default: r.relief.default, byRule: r.relief.byRule ?? {} } : base.relief;
   merged.principles = mergePrinciples(r.principles);

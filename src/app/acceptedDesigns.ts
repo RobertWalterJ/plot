@@ -66,7 +66,7 @@ export const sanitiseDesigns = (raw: unknown): AcceptedDesign[] => (Array.isArra
 });
 
 /** What lots are cut and checked by, but for the by-laws. The shares of the housing mix are not among them: they say how many, not what a lot must be. */
-const cutBy = (doc: Doc): unknown[] => [doc.lotMix.typologies.map(({ share: _, ...t }) => t), doc.maxLotDepth, doc.principles.lanes.on, doc.principles.lanes.width, !!doc.principles.lanes.streetsOnly, doc.principles.midblock, doc.settings, [...walk(doc.zones)].filter((w) => w.node.kind !== 'block').map((w) => w.node.rules ?? null)];
+const cutBy = (doc: Doc): unknown[] => [doc.lotMix.typologies.map(({ share: _, ...t }) => t), doc.maxLotDepth, ...(doc.allLand ? ['all land'] : []), doc.principles.lanes.on, doc.principles.lanes.width, !!doc.principles.lanes.streetsOnly, doc.principles.midblock, doc.settings, [...walk(doc.zones)].filter((w) => w.node.kind !== 'block').map((w) => w.node.rules ?? null)];
 /** A mark of the rules lots are cut and checked by: the by-laws and any ruleset of the person's own, the settings and the types of home. */
 export const rulesMark = (doc: Doc): string => { const by = [doc.zoningId]; return textHash(JSON.stringify([...cutBy(doc), by, customEntries().filter((c) => by.includes(c.id)).map((c) => c.ruleset)])); };
 /** Whether a choice was made under the rules as they are. The by-law was not in the mark before 2026-12-30, so an older one is read as it was written. */

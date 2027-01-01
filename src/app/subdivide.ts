@@ -35,7 +35,7 @@ import { eachInFrame, inFrame, type SiteFrame } from '../geometry/siteFrame.ts';
 import { lotStepsIn, madeIn } from '../generators/lots/inFrame.ts';
 import { walk, type ProgramKind, type ZoneNode } from '../core/zones.ts';
 import type { ComplianceMode, OverrideLayer, Violation } from '../rules/index.ts';
-import { DEFAULTS } from './defaults.ts';
+import { DEFAULTS, reaches } from './defaults.ts';
 import { heldMixes, type AreaMix, bindingFor, blockMixOf, centrelinesOf, siteGeometry, blocksWithProgram, syncBlocks, type Doc } from './docmodel.ts';
 import { toParkingParams } from './params.ts';
 import { patternLayout } from '../principles/layout.ts';
@@ -217,6 +217,8 @@ export interface FabricRequest {
   parkingParams: ParkingParams;
   /** Design choice: deepest lot from a street (m); omit for no limit. */
   maxLotDepth?: number;
+  /** Rows and rear lanes reach all of the land (LotInput.reach). */
+  reach?: boolean;
   /** Design choices: lot depth to aim for where a typology gives none (m), and the deepest a lot may be for its frontage. */
   lotDepth?: number;
   maxDepthRatio?: number;
@@ -476,7 +478,7 @@ export function lotMeasure(q: FabricRequest, lanes: FabricResult['lanes'], walkw
   const measure = (shapes: readonly LotShape[]) => shapes.map((sh): Lot | null => {
     const b = blockOf(labelPoint(sh.polygon)), j = b && blocks[b.index - 1]!.binding; if (!j) return null;
     const rules = loadCombined(j.presetIds);
-    return measureLots({ row: q.row, typologies: inZones(rules, typologies), rules, mode: j.mode, resolveOptions: { settings: j.settings, overrides: j.overrides }, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides }, [sh])[0]!;
+    return measureLots({ row: q.row, typologies: inZones(rules, typologies), rules, mode: j.mode, resolveOptions: { settings: j.settings, overrides: j.overrides }, maxLotDepth: q.maxLotDepth, ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides }, [sh])[0]!;
   });
   return { typologies, measure, blockOf };
 }
@@ -608,7 +610,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // Rear lanes (SPEC 7.5) are laid through whole blocks. Walkways then cross the blocks, and the lanes come out of both.
   if (pr?.lanes && lotJobs.length) {
     const set = (j: BlockJob) => (j.area ? q.areaMixes![j.area - 1]!.lanes : undefined), want = lotJobs.filter((j) => !arranged(j) && (pr.lanes!.blocks[j.id] ?? pr.lanes!.all) && set(j) !== 'none'), whole = want.flatMap((j, i) => (set(j) === 'whole' ? [i] : []));
-    const r = once('lanes', { blocks: want.map((j) => j.polygon), ...(whole.length ? { whole } : {}), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}), ...(pr.lanes.streetsOnly ? { streetsOnly: true } : {}) }, insertLanes);
+    const r = once('lanes', { blocks: want.map((j) => j.polygon), ...(whole.length ? { whole } : {}), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}), ...(pr.lanes.streetsOnly ? { streetsOnly: true } : {}), ...(q.reach ? { reach: true } : {}) }, insertLanes);
     lanes = r.lanes.map((l) => ({ ...l, zone: want[l.block]!.id }));
     const why = new Map<string, number>();
     // Scraps of land beside a fixed block are not blocks a lane could serve.
@@ -709,7 +711,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const b = jobs[0]!.binding, rules = loadCombined(b.presetIds);
     return {
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, jobs[0]!.rows ? [mainRowType(q.typologies)] : own?.typologies ?? q.typologies), mixBasis: own?.mixBasis ?? q.mixBasis, rules, mode: b.mode,
-      resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, ...(q.regular ? { regular: true } : {}), ...(q.shares ? { steady: true } : {}),
+      resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, ...(q.regular ? { regular: true } : {}), ...(q.shares ? { steady: true } : {}),
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides, cache,
       openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
       ...(held.length ? { pinned: held } : {}),
@@ -854,7 +856,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const t = pr!.tod!;
     const layout = patternLayout({
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, q.typologies), mixBasis: q.mixBasis, rules, mode: b.mode,
-      resolveOptions, maxLotDepth: q.maxLotDepth, lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, network,
+      resolveOptions, maxLotDepth: q.maxLotDepth, ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, network,
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides,
       tod: { station: pr!.station!, coreDistance: t.coreDistance, edgeDistance: t.edgeDistance, apartmentDistance: t.apartmentDistance, coreMix: t.coreMix, edgeMix: t.edgeMix },
       massing: pr!.massing,
@@ -1462,6 +1464,7 @@ export function fabricAsked(doc: Doc, roads: RoadResult, blocks: readonly BlockJ
     mixBasis: doc.lotMix.mixBasis, ...(doc.blockShares ? { shares: { given: programmeAsked(doc) } } : {}),
     parkingParams: toParkingParams(doc.params),
     maxLotDepth: doc.maxLotDepth ?? undefined,
+    ...(reaches(doc) ? { reach: true } : {}),
     lotDepth: DEFAULTS.lotDepth,
     maxDepthRatio: DEFAULTS.maxDepthRatio,
     regular: doc.lotMix.regular, ...(doc.frame ? { frame: doc.frame } : {}),

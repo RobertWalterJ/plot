@@ -7,7 +7,7 @@
 import { bounds, bufferLine, closestOnSegment, difference, intersection, union, labelPoint, pointInPolygon, polygonArea, totalArea, type Polygon, type Pt } from '../geometry/index.ts';
 import { ahead, ccw, combine, crossings, cutAlong, refused, sharedLength, sharedLine, type Cell } from '../generators/lots/edit.ts';
 import { undecided, type HandLots } from '../generators/lots/hand.ts';
-import { DEFAULTS } from './defaults.ts';
+import { DEFAULTS, reaches } from './defaults.ts';
 import { widest } from '../geometry/width.ts';
 import type { Lot } from '../generators/lots/index.ts';
 import { cellsOfPlan } from './lotEdits.ts';
@@ -131,7 +131,7 @@ function otherPlans(p: Plan, left: readonly Polygon[], growth: number): Doc[] {
   }
   return out;
 }
-const PARK = (use: string) => use === 'park', ANY = () => true;
+const PARK = (use: string) => use === 'park', ANY = () => true, LAST = new Set(['stormwater', 'school']);
 const behind = new WeakMap<object, number>();
 /** A lot's land that is not straight behind its own street lines (m2): what lies behind a neighbour. */
 function asideOf(l: PlacedLot): number {
@@ -156,9 +156,9 @@ export function changedLots(a: Plan, b: Plan): { a: Sized[]; b: Sized[] } {
   const only = (p: Plan, q: Plan) => { const has = new Set(q.fabric.lots.map(outline)); return p.fabric.lots.filter((l) => !has.has(outline(l))).map((l) => sizedOf(l, p.doc)); };
   return { a: only(a, b), b: only(b, a) };
 }
-/** Which of two plans of one site is better: fewest lots that break a rule, then the least land left, then the fewest lots no house fits, then the lots that differ nearer the size they want. The one comparison every choice here is made by. */
+/** Which of two plans of one site is better: fewest lots that break a rule, then the least land left, then the fewest lots no house fits, then the least land added to a pond or a school, which takes land only as a last resort (SPEC 27.B2), then the lots that differ nearer the size they want. The one comparison every choice here is made by. */
 const lessOf = (a: Allocated, b: Allocated): boolean => {
-  const rank = (x: Allocated) => [x.now.failing + x.now.noStreet, Math.round(x.now.land), empty(x.plan.fabric)], d = rank(a).reduce((n, v, i) => n || v - rank(b)[i]!, 0); if (d) return d < 0;
+  const rank = (x: Allocated) => [x.now.failing + x.now.noStreet, Math.round(x.now.land), empty(x.plan.fabric), Math.round([...kept(x.plan).values()].reduce((n, k) => n + (LAST.has(k.use) ? k.joined : 0), 0))], d = rank(a).reduce((n, v, i) => n || v - rank(b)[i]!, 0); if (d) return d < 0;
   const c = changedLots(a.plan, b.plan); return nearer(c.a, c.b);
 };
 /**
@@ -177,7 +177,14 @@ function placed(p: Plan, relay: Relay, growth: number): Allocated {
 type Relay = (doc: Doc) => Plan;
 export function allocateAll(given: Plan, relay: Relay = planOf, growth = GROWTH): Allocated {
   const p = toStreet(given, relay, growth), was = { land: unallocated(given.fabric).reduce((n, x) => n + polygonArea(x), 0), failing: failing(given.fabric).length };
-  let best = placed(p, relay, growth); const passed: Pt[] = [], steps = [best];
+  let best = placed(p, relay, growth);
+  // The same with its rows and lanes placed to reach all of the land (SPEC 27.A2, A3), kept where that comes out better. Tried where land is left, or where rear lanes may be placed and a lot is far over the size it wants.
+  const far = () => p.doc.principles.lanes.on && p.fabric.lots.some((l) => { const z = sizedOf(l, p.doc); return z.area > (1 + WORTH) * z.wanted; });
+  if (!p.doc.allLand && (unallocated(p.fabric).length || far())) {
+    const doc = { ...p.doc, allLand: true }; let q: Plan | null = null; if (reaches(doc)) try { q = relay(doc); } catch { /* the plan as it was stands */ }
+    if (q && noStreet(q.fabric.lots) === 0) { const a = placed(q, relay, growth), sure = lessOf(a, best) ? confirmed(a, q, relay) : null; if (sure) best = { ...sure, was: best.was }; }
+  }
+  const passed: Pt[] = [], steps = [best];
   // A lot far from the size it wants, beside lots that could take some of its land, is opened again and shared out afresh, one at a time. It is kept where the lots it touches come out nearer the size they want and nothing is lost.
   for (let i = 0; i < 10 && passed.length < IDLE; i++) {
     const open = worthOpening(best.plan).find((w) => !passed.some((q) => pointInPolygon(q, w.lot.polygon))); if (!open) break;

@@ -7,6 +7,7 @@
  * edge of the site it would be a road with homes on one side only. Pure functions. Lot depths, skew and length come from the
  * lane defaults; the values in NET are search settings.
  */
+import { shareDepth } from './lotSize.ts';
 import { bounds, bufferLine, closestOnSegment, difference, intersection, offset, pointInPolygon, polygonArea, pt, totalArea, type Polygon, type Pt, type Ring } from '../geometry/index.ts';
 
 export const NET = {
@@ -18,6 +19,10 @@ export const NET = {
   either: 0.9,
   /** What a square metre no lot can use counts against a street layout. Not against a set of lanes: a lane would then be laid just to cover such land. */
   unused: 0.5,
+  /** The same where lanes are tried again for land the first try left: near a rule, so it outweighs depth past the wanted one. */
+  trapped: 3,
+  /** Land left by the first try before there is a second (m2), and the least of it the second has to use. */
+  left: 200,
   /** A lane must give at least this much more (m2 of lot land), so no lane is laid for next to nothing. */
   gain: 60,
   /** What a square metre of lane costs, against a square metre of lot land: a lane that no home needs is left out. */
@@ -55,6 +60,12 @@ export interface LaneNetInput {
   streetsOnly?: boolean;
   /** Read the land on both sides of a lane: what no row can use counts against it, and depth past the wanted one earns nothing (SPEC 26.5). Without it a lane is scored by the lots it serves alone. */
   whole?: boolean;
+  /** Lanes that leave land between them and a fixed block are tried again where rows run as deep as it takes to reach them (SPEC 27.A2): off where a person fixed a greatest depth. */
+  reach?: boolean;
+  /** In that second try (`reachAll`). */
+  deep?: boolean;
+  /** The most lanes. */
+  lanes?: number;
 }
 export interface NetLane { centreline: [Pt, Pt]; strip: Polygon; band: Polygon[] }
 
@@ -79,7 +90,7 @@ function hits(es: readonly Edge[], p: Pt, d: Pt): { t: number; e: Edge } | null 
 
 /** Lines lanes could follow: beside each fixed block, and a lot's depth behind each street. */
 function linesOf(input: LaneNetInput, street: readonly Edge[]): { p: Pt; d: Pt }[] {
-  const out: { p: Pt; d: Pt }[] = [], w = input.width;
+  const out: { p: Pt; d: Pt }[] = [], w = input.width, own = edgesOf([input.block]);
   const add = ([a, b]: Edge, by: number) => {
     const l = len(pt(b.x - a.x, b.y - a.y));
     if (l < NET.edge) return;
@@ -89,7 +100,11 @@ function linesOf(input: LaneNetInput, street: readonly Edge[]): { p: Pt; d: Pt }
   // A ring runs counter-clockwise, so its own land is on the left and the land beside it on the right.
   for (const f of input.fixed) for (const e of edgesOf([{ outer: f.polygon.outer, holes: [] }])) add(e, -w / 2);
   const all = [...street, ...edgesOf(input.outside ?? [])];
-  for (const e of edgesOf([input.block])) if (on(pt((e[0].x + e[1].x) / 2, (e[0].y + e[1].y) / 2), all)) for (const depth of [input.depth.target, input.depth.least, input.depth.most]) add(e, depth + w / 2);
+  for (const e of edgesOf([input.block])) if (on(pt((e[0].x + e[1].x) / 2, (e[0].y + e[1].y) / 2), all)) {
+    for (const depth of [input.depth.target, input.depth.least, input.depth.most]) add(e, depth + w / 2);
+    // Rows on both sides of a lane as deep as each other, each the same share past the depth it wants.
+    if (input.deep) { const l = len(pt(e[1].x - e[0].x, e[1].y - e[0].y)), n = pt(-(e[1].y - e[0].y) / l, (e[1].x - e[0].x) / l), hit = l < NET.edge ? null : hits(own, pt((e[0].x + e[1].x) / 2 + n.x * 1e-3, (e[0].y + e[1].y) / 2 + n.y * 1e-3), n), row = { least: input.depth.least, preferred: input.depth.target }, s = hit && shareDepth(hit.t - w, [row, row]); if (s) add(e, s.depths[0]! + w / 2); }
+  }
   return out;
 }
 
@@ -119,9 +134,9 @@ function lanesOn(piece: Polygon, { p, d }: { p: Pt; d: Pt }, open: readonly Edge
 }
 
 /** Lot land in one piece (m2): each reading runs in from the street to what is behind, and land counts once, at its best use. */
-function served(piece: Polygon, lane: readonly Edge[], street: readonly Edge[], input: LaneNetInput, atStreet: number = NET.street, upTo = input.depth.most): { value: number; land: number } {
-  const { least, most, street: own } = input.depth, away = edgesOf(input.outside ?? []);
-  let sum = 0, land = 0;
+function served(piece: Polygon, lane: readonly Edge[], street: readonly Edge[], input: LaneNetInput, atStreet: number = NET.street, upTo = input.depth.most): { value: number; land: number; past: number } {
+  const { least, target, street: own } = input.depth, most = input.deep ? Infinity : input.depth.most, away = edgesOf(input.outside ?? []);
+  let sum = 0, land = 0, past = 0;
   const es = edgesOf([piece]), got = new Map<string, { v: number; at: Pt }>();
   for (const [a, b] of es) {
     const l = len(pt(b.x - a.x, b.y - a.y)), mid = pt((a.x + b.x) / 2, (a.y + b.y) / 2), out = on(mid, away);
@@ -136,14 +151,16 @@ function served(piece: Polygon, lane: readonly Edge[], street: readonly Edge[], 
       read.push({ p, room, value });
     }
     const few = read.filter((r) => r.value === atStreet).length * NET.step < NET.run;
-    for (const { p, room, value } of read) if (value === 1 || (value && !few)) for (let s = NET.step / 2; s < Math.min(room, upTo); s += NET.step) {
+    for (const { p, room, value } of read) if (value === 1 || (value && !few)) { if (room > target) past += (NET.step * (room - target) ** 2) / target; for (let s = NET.step / 2; s < (input.deep ? room : Math.min(room, upTo)); s += NET.step) {
       const i = Math.floor((p.x + n.x * s) / NET.cell), j = Math.floor((p.y + n.y * s) / NET.cell), k = `${i},${j}`;
-      if (value > (got.get(k)?.v ?? 0)) got.set(k, { v: value, at: pt((i + 0.5) * NET.cell, (j + 0.5) * NET.cell) });
-    }
+      // Land past the wanted depth is used, and earns nothing.
+      const v = s < upTo ? value : 1e-6;
+      if (v > (got.get(k)?.v ?? 0)) got.set(k, { v, at: pt((i + 0.5) * NET.cell, (j + 0.5) * NET.cell) });
+    } }
   }
   // A cell counts for the piece its middle is in, so its edges do not count for more than they are.
   for (const c of got.values()) if (pointInPolygon(c.at, piece)) { sum += c.v * NET.cell ** 2; land += NET.cell ** 2; }
-  return { value: sum, land };
+  return { value: sum, land, past };
 }
 
 /** Lot land in the pieces, less what the lanes cost, with a little more where a lane reaches a park. */
@@ -164,7 +181,17 @@ export function beside(l: Pick<NetLane, 'centreline'>, block: Polygon, width: nu
 }
 
 /** The lanes of a street block round what is fixed in it, or none where they would not be worth their land. */
-export function laneNetwork(input: LaneNetInput): NetLane[] { return search(input).lanes; }
+export function laneNetwork(input: LaneNetInput): NetLane[] {
+  const s = search(input); if (!input.reach) return s.lanes;
+  const row = near(input), deep = { ...input, deep: true }, left = (x: State) => unusedIn(x.pieces, x.lanes, row, deep); if (left(s) < NET.left) return s.lanes;
+  const again = search({ ...deep, lanes: Math.max(1, s.lanes.length) }); return left(again) < left(s) - NET.left ? again.lanes : s.lanes;
+}
+/** Land no row reaches (m2). */
+const unusedIn = (pieces: readonly Polygon[], lanes: readonly NetLane[], street: readonly Edge[], input: LaneNetInput): number => { const lane = edgesOf(lanes.map((l) => l.strip)); return pieces.reduce((x, p) => x + Math.max(0, polygonArea(p) - served(p, lane, street, input).land), 0); };
+/** What a set of lanes is worth where no land may be left: lots up to the depth they want, less what the depth past it costs (lotSize.ts) and, far more, what land no row reaches does. */
+function reachWorth(pieces: readonly Polygon[], lanes: readonly NetLane[], street: readonly Edge[], input: LaneNetInput): number {
+  const lane = edgesOf(lanes.map((l) => l.strip)); return worth(pieces, lanes, street, input, NET.street, input.depth.target) - pieces.reduce((x, p) => x + served(p, lane, street, input).past, 0) - NET.trapped * unusedIn(pieces, lanes, street, input);
+}
 /**
  * What a street block is worth with its best lanes (m2 of lot land, less what no lot can use). For comparing street
  * layouts, where a home counts nearly the same with its garage at the street, and land past the depth a lot wants adds no home.
@@ -182,7 +209,7 @@ function wholeWorth(pieces: readonly Polygon[], lanes: readonly NetLane[], stree
 /** Two lanes that meet at a corner inside a piece, each open at its other end. */
 function cornersIn(s: State, lines: readonly { p: Pt; d: Pt }[], open: readonly Edge[], input: LaneNetInput): Omit<State, 'score'>[] {
   const w = input.width, out: Omit<State, 'score'>[] = [], square = Math.cos((input.skew * Math.PI) / 180);
-  if (s.lanes.length + 2 > NET.lanes) return out;
+  if (s.lanes.length + 2 > (input.lanes ?? NET.lanes)) return out;
   const away = edgesOf(input.outside ?? []);
   s.pieces.forEach((piece, i) => {
     const own = edgesOf([piece]);
@@ -224,10 +251,10 @@ function near(input: LaneNetInput): Edge[] {
 }
 
 function search(input: LaneNetInput): State {
-  const row = near(input), read = (pieces: readonly Polygon[], lanes: readonly NetLane[]) => (input.whole ? wholeWorth(pieces, lanes, row, input) : worth(pieces, lanes, row, input));
+  const row = near(input), read = (pieces: readonly Polygon[], lanes: readonly NetLane[]) => (input.deep ? reachWorth(pieces, lanes, row, input) : input.whole ? wholeWorth(pieces, lanes, row, input) : worth(pieces, lanes, row, input));
   const lines = linesOf(input, row), first: State = { pieces: [input.block], lanes: [], score: read([input.block], []) };
   let best = first, beam = [first];
-  for (let n = 0; n < NET.lanes && beam.length; n++) {
+  for (let n = 0; n < (input.lanes ?? NET.lanes) && beam.length; n++) {
     const next: State[] = [];
     for (const s of beam) {
       const open = input.streetsOnly ? row : [...row, ...edgesOf(s.lanes.map((l) => l.strip))];

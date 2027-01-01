@@ -101,6 +101,8 @@ export interface LotInput {
   startNumber?: number;
   /** Design choice: deepest lot to cut from a street (m). Land beyond it is left as back land. */
   maxLotDepth?: number;
+  /** Rows run as deep as it takes to use the land behind them, where the usual depth leaves some (SPEC 27.A2). */
+  reach?: boolean;
   /** Design choice: lot depth to aim for (m) where a typology gives none. Defaults to the maximum depth. */
   lotDepth?: number;
   /** Design choice: the deepest a lot may be for its frontage (depth over frontage). Lots are widened to keep within it. */
@@ -437,6 +439,8 @@ export const PARKETTE = 'No use yet: the tip of a block where two streets conver
 export const UNRESOLVED = 'Unresolved: fronts a street with room for a lot, but Plot found none that passes the loaded rules. One may still exist. Change the street layout or cut it by hand.';
 export const NO_PUBLIC_ACCESS = 'Block: wide enough for a park, but no public access (no frontage on a public street and no public walkway block to one).';
 export const FUTURE_BLOCK = 'Block held for future development: fronts a public street but is too short or irregular for a lot.';
+/** Land left in a block below this (m2) is no reason to run its rows deeper. */
+const DEEP_LAND = 20;
 /** A lot may run past the maximum lot depth by this share of the target depth (design default, OPEN_QUESTIONS Y15). */
 export const ORPHAN_DEPTH_GRACE = designDefault('design.lot.depthGrace');
 
@@ -704,7 +708,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const minFrontage = Math.min(...active.map((t, k) => (relief ? Math.min(frontages[k]!, t.targetFrontage ?? frontages[k]!) : frontages[k]!)));
   const rearSet = Math.min(...active.map((t) => resolve(rules, 'lot.setback.rear.min', { zone: t.zone, typology: t.kind, lane: false, lotDepth: Number.isFinite(targetDepth) ? targetDepth : 0 }, ruleOnly).value));
   const minDepth = frontSet + DEFAULT_VALIDITY_PARAMS.buildDepth + rearSet;
-  const graceDepth = Number.isFinite(maxDepth) ? maxDepth + ORPHAN_DEPTH_GRACE * (Number.isFinite(targetDepth) ? targetDepth : 0) : Infinity;
+  /** How deep a row may run here. A wanted depth, not a limit: a block whose land no row of it reaches is tried again with rows that do (`reachAll`). */
+  let graceDepth = Number.isFinite(maxDepth) ? maxDepth + ORPHAN_DEPTH_GRACE * (Number.isFinite(targetDepth) ? targetDepth : 0) : Infinity;
   const cornerExtra = cornerWidening(active, rules, opts) + designDefault('design.lot.cornerExtra');
   // None where the block has a rear lane: its garages open there, and no driveway crosses the street front.
   let driveway = designDefault('design.lot.drivewayFrontage');
@@ -2714,6 +2719,19 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const usual = had ? { how: {} as Way, chains: had.chains, built: had.built.map(fromKept), rem: [] as Remnant[], dropped: d0 + had.dropped, mix: had.mix, score: had.score } : run({}, quick);
     if (had) { sharedRear = false; onBends = undefined; built[pi] = usual.built; remnants.length = r0; dropped = usual.dropped; mixBack(usual.mix); }
     else if (at && bare && !usual.rem.length) bareCuts.set(at, { chains: usual.chains, built: usual.built.map((b) => ({ lot: structuredClone(b.lot), make: b.make })), dropped: usual.dropped - d0, mix: usual.mix, score: usual.score });
+    const unused = (rem: readonly Remnant[]) => rem.filter((r) => r.kind === 'remnant' || !r.use).reduce((t, r) => t + polygonArea(r.polygon), 0);
+    /**
+     * Where land is left that lies past the depth rows are cut to, the best way again with rows that run to the line midway between
+     * their streets, however far that is (SPEC 27.A2): a lot deeper than wanted breaks no rule, and land in no lot does. Kept where
+     * less land is left and no more lots are at fault.
+     */
+    const reachAll = (was: ReturnType<typeof run>, again: typeof run) => {
+      if (!input.reach || !Number.isFinite(graceDepth) || unused(was.rem) < DEEP_LAND) return was;
+      const far = Math.max(0, ...was.rem.filter((r) => r.kind === 'remnant' || !r.use).flatMap((r) => r.polygon.outer.map((v) => distToRow(v, input.row)))); if (far <= graceDepth + 0.05) return was;
+      const had = graceDepth, bad = (x: typeof was) => x.built.filter((b) => b.lot.status === 'action' || isBare(b)).length; let best = was;
+      try { for (const rear of [false, true]) { graceDepth = far + 1; const x = again(was.how, false, rear); if (unused(x.rem) < unused(best.rem) - DUST && bad(x) <= bad(was)) best = x; } } finally { graceDepth = had; }
+      return best;
+    };
     const squarer = (was: ReturnType<typeof run>, again: typeof run) => {
       if (usual.chains.length < 2 || usual.chains.length > FEW_STREETS) return was;
       // Only the short side street of a single row: it meets the longer street at one end and stops at land that is not a street at the other.
@@ -2728,7 +2746,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       return done && good(done) ? done : was;
     };
     if (quick || !usual.built.length || usual.built.length - usual.score < BAD_ENOUGH) {
-      if (!quick && usual.built.length) { const sq = squarer(usual, run); sharedRear = false; onBends = undefined; built[pi] = sq.built; remnants.length = r0; remnants.push(...sq.rem); dropped = sq.dropped; mixBack(sq.mix); }
+      if (!quick && usual.built.length) { const sq = reachAll(squarer(usual, run), run); sharedRear = false; onBends = undefined; built[pi] = sq.built; remnants.length = r0; remnants.push(...sq.rem); dropped = sq.dropped; mixBack(sq.mix); }
       if (usual.built.length - usual.score >= 1) fitCorners(built[pi]!, piece.block); else pairLoose(built[pi]!, piece.block);
       return;
     }
@@ -2740,6 +2758,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // Then, where land is still left that no lot or park uses, the best way again with rear lines moved back over land too
     // shallow for a row, kept where that comes out better.
     if (best.rem.some((r) => r.kind === 'remnant' || !r.use)) { const seam = run(best.how, false, true); if (seam.score > best.score + 1e-9) best = seam; }
+    best = reachAll(best, run);
     // One straight rear line leaves the rows unlike each other in depth, so it has to save lots: more of them the further it may stray.
     // Where a way makes the same strips as one already cut, the rear line was straight already and cutting it again would change nothing.
     const stripsOf = (how: Way) => JSON.stringify(blockStrips(piece.poly, input.row, settingsFor(piece.poly), how).strips.map((x) => x.ring));
@@ -3163,7 +3182,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const cache = input.cache;
   // Held as a mark of the text: every key starts with it, and the rules alone run to many pages.
   const ctxKey = cache ? textHash(JSON.stringify([
-    rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, input.lotDepth ?? null, !!input.regular, !!input.steady,
+    rulesKey(rules), input.typologies, input.mixBasis, mode, input.resolveOptions ?? null, input.maxLotDepth ?? null, !!input.reach, input.lotDepth ?? null, !!input.regular, !!input.steady,
     input.maxDepthRatio ?? null, input.shape ?? null, input.openSpace ?? null, input.openNeighbours ?? [], !!input.runCutter,
     input.keepGroups !== false, input.exclusions ?? [], input.buildingKeepClear ?? [], bands?.mixes ?? [],
   ])) : '';

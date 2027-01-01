@@ -104,3 +104,9 @@ export const DEFAULTS = {
 } as const;
 
 export const angleLabel = (a: number) => (a === 0 ? 'Parallel' : `${a}\u00b0`);
+
+/**
+ * Rows and rear lanes of a project reach all of its land: asked for by the step that allocates it (allocate.ts) and saved with the project.
+ * Never past a greatest lot depth the person fixed, which is any other than the usual depth rows aim within (SPEC 27.A2).
+ */
+export const reaches = (doc: { allLand?: boolean; maxLotDepth?: number | null }): boolean => !!doc.allLand && (typeof doc.maxLotDepth !== 'number' || doc.maxLotDepth === DEFAULTS.maxLotDepth);
