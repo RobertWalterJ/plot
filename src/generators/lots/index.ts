@@ -627,8 +627,6 @@ const JOIN_LOTS = 2;
 const JOIN_STRIP = 1;
 const TIP_STREET_SHARE = 0.5;
 
-/** Widths a peeled lot is tried at, as multiples of its typology's least frontage: a search setting, not a standard. */
-const PEEL_WIDTHS = [1, 1.15, 1.3, 1.5, 1.75];
 
 
 function areaTable(strip: Strip, L: number): AreaTable {
@@ -881,7 +879,6 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
             if (!got || got === 'too-wide' || !('at' in got)) break;
             extra[got.at]! += got.by;
           }
-          if ((globalThis as any).__rcOn) (globalThis as any).__rc.push(`  solve N=${N} skip=${skip} L=${meas.length.toFixed(1)} depth=${depth.toFixed(1)} got=${got === null ? 'null' : got === 'too-wide' ? got : 'lots' in got ? 'lots' : 'at' in got ? 'at' + got.at : 'bent'}`);
           if (got === 'too-wide') break;
           if (got && 'lots' in got) return got;
           if (budget <= 0) return null;
@@ -1032,11 +1029,11 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const attempt = (strip: Strip, slots: Slot[], meas: ReturnType<typeof setbackMeasure>, areas: AreaTable, eS: number, eE: number, extra: number[], skip: readonly [boolean, boolean], cumF: number[], block: number, holes: Pt[][], keepStraight: boolean, steps = false): { lots: Built[]; rest: Pt[][] } | { at: number; by: number } | { bent: number } | null | 'too-wide' => {
     const N = slots.length;
     const spare = meas.length - eS - eE - slots.reduce((s, x) => s + x.width, 0);
-    if (spare < -1e-9) { RCD('   null: spare'); return null; }
+    if (spare < -1e-9) return null;
     // No lot more than the design multiple of its typology width: a run that only fewer, wider lots would fit is open space.
     if (slots.some((x) => x.width + spare / N > widest * x.width + 1e-9)) return 'too-wide';
     const share = (spare - extra.reduce((s, x) => s + x, 0)) / N;
-    if (share < -1e-9 || slots.some((x, k) => x.width + share + extra[k]! > widest * x.width + 1e-9)) { RCD('   null: share'); return null; }
+    if (share < -1e-9 || slots.some((x, k) => x.width + share + extra[k]! > widest * x.width + 1e-9)) return null;
     // Regular rows: every lot is its kind's width and a whole number of standard steps, the same along a run of one kind.
     // A run goes up a step while there is width over for all of it, the longest first, and the two end lots take the rest.
     const step = steps ? Math.floor(share / widthStep + 1e-9) * widthStep : share, up = slots.map(() => 0);
@@ -1072,12 +1069,12 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const sb = Math.min(k + 1 < N - 1 ? meas.toS(us[k + 1]!) : L0, L0 - strip.endBend);
       us[k] = Math.min(us[k]!, (k + 1 < N - 1 ? us[k + 1]! : meas.length) - least[k + 1]!, meas.toU(Math.max(0, sb - drive)));
     }
-    if (us.some((x, k) => x - (k ? us[k - 1]! : 0) < least[k]! - 1e-6) || (N > 1 && meas.length - us[N - 2]! < least[N - 1]! - 1e-6)) { RCD('   null: stations'); return null; }
+    if (us.some((x, k) => x - (k ? us[k - 1]! : 0) < least[k]! - 1e-6) || (N > 1 && meas.length - us[N - 2]! < least[N - 1]! - 1e-6)) return null;
     const stations = us.map((x) => meas.toS(x));
     const bent = keepStraight ? bentRow(strip, slots, stations) : null;
     if (bent !== null) return { bent };
     const cut = cutStrip(strip, stations, DEFAULT_VALIDITY_PARAMS.minEdge);
-    if (!cut) { RCD('   null: cutStrip'); return null; }
+    if (!cut) return null;
     const L = cumF[cumF.length - 1]!;
     const out: Built[] = [], rest: Pt[][] = [], memos: Checked[] = [];
     const left = (k: number) => (k === 0 && skip[0]) || (k === N - 1 && skip[1]);
@@ -1093,12 +1090,12 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const clear = Math.min(sb, L - strip.endBend) - Math.max(sa, strip.startBend);
       if (clear < driveway - 1e-9 && !relief) return { at: k, by: WIDEN_STEP };
       let poly: Polygon = { outer: ring, holes: [] };
-      if (holes.length) { const cutHoles = difference([poly], holes.map((h) => ({ outer: h, holes: [] }))); if (cutHoles.length !== 1) { RCD('   null: holes'); return null; } poly = cutHoles[0]!; }
+      if (holes.length) { const cutHoles = difference([poly], holes.map((h) => ({ outer: h, holes: [] }))); if (cutHoles.length !== 1) return null; poly = cutHoles[0]!; }
       const { b, c } = buildChecked(poly, slots[k]!, front, k > 0 ? cut.sides[k - 1]! : null, k < N - 1 ? cut.sides[k]! : null, corner, block);
       memos.push(c);
       const knuckle = knuckles(strip).some((c) => c > sa + 1e-6 && c < sb - 1e-6);
       if (knuckle) b.lot.knuckle = true;
-      if (b.lot.depth > graceDepth + 0.05) { RCD('   null: depth ' + b.lot.depth.toFixed(1)); return null; }
+      if (b.lot.depth > graceDepth + 0.05) return null;
       if (!corner && !knuckle && b.lot.frontage > 0 && b.lot.depth / b.lot.frontage > ratio + 1e-9 && !relief) return { at: k, by: WIDEN_STEP };
       out.push(b);
     }
@@ -1135,7 +1132,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const kn = !!b.lot.knuckle;
       let n = c.faults.get(kn);
       if (n === undefined) { n = lotFailsGate(b.lot, input.row, {}, relief, () => (c.env ??= b.envelope()).envelope) ? 1 : 0; c.faults.set(kn, n); }
-      if (n) { RCD(`   gate: ${n} fault(s)`); return { at: k, by: WIDEN_STEP }; }
+      if (n) return { at: k, by: WIDEN_STEP };
     }
     return { lots: out, rest };
   };
@@ -1419,7 +1416,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     if (signedArea(ring) < 0) ring = [...ring].reverse();
     const n = ring.length;
     const on = ring.map((a, i) => fronts(a, ring[(i + 1) % n]!, input.row));
-    if (on.every(Boolean) || !on.some(Boolean)) { DBGW('front all/none'); return null; }
+    if (on.every(Boolean) || !on.some(Boolean)) return null;
     // Runs of front edges, as vertex index lists, starting after an edge that is not on a street.
     const first = on.findIndex((x) => !x);
     const runs: number[][] = [];
@@ -1460,11 +1457,11 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     if (!m) return null;
     const { b, through } = m;
     // A through lot is not made here.
-    if (through) { DBGW('through'); return null; }
-    if (!relief && b.lot.violations.length) { DBGW('viol ' + b.lot.violations.map((v) => v.ruleId + ':' + Number(v.provided).toFixed?.(1)).join(',')); return null; }
-    if (b.lot.depth > graceDepth + 0.05) { DBGW('deep ' + b.lot.depth.toFixed(1) + '>' + graceDepth.toFixed(1)); return null; }
-    { const lf = lotFaults({ ...b.lot, envelope: b.envelope().envelope }, input.row, {}, relief); if (lf.length) { DBGW('faults ' + lf.map((f: any) => f.kind ?? f.ruleId ?? JSON.stringify(f).slice(0, 60)).join(',')); return null; } }
-    if (hasSpur(b.lot.polygon)) { DBGW('spur'); return null; }
+    if (through) return null;
+    if (!relief && b.lot.violations.length) return null;
+    if (b.lot.depth > graceDepth + 0.05) return null;
+    { const lf = lotFaults({ ...b.lot, envelope: b.envelope().envelope }, input.row, {}, relief); if (lf.length) return null; }
+    if (hasSpur(b.lot.polygon)) return null;
     return b;
   };
   const touching = (q: Polygon, list: Built[]) => {
@@ -1554,11 +1551,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * it, so the partition holds exactly; the change is kept only where every lot it touches still passes the gate.
    */
   const tidyBlock = (block: Polygon, list: Built[], rest: { q: Polygon }[]) => {
-    if ((globalThis as any).__noTidy || block.holes.length || !rest.length || list.some((b) => b.lot.polygon.holes.length) || rest.some((r) => r.q.holes.length)) return;
+    if (block.holes.length || !rest.length || list.some((b) => b.lot.polygon.holes.length) || rest.some((r) => r.q.holes.length)) return;
     const rings = [...list.map((b) => b.lot.polygon.outer), ...rest.map((r) => r.q.outer)];
     const after = collapseShortEdges(rings, block.outer, TIDY_EDGE * DEFAULT_VALIDITY_PARAMS.minEdge, { near: true, areaTol: TIDY_AREA, slide: true }).map(unspiked);
-    const D = (globalThis as any).__lotDbg; const nchg = rings.filter((r, i) => r.length !== after[i]!.length || r.some((p, j) => p.x !== after[i]![j]?.x || p.y !== after[i]![j]?.y)).length;
-    if (D) D.push({ tidy: nchg, rings: rings.length, bad: after.filter((r) => r.length < 3).length });
     if (after.length !== rings.length || after.some((r) => r.length < 3)) return;
     const k = (p: Pt) => `${p.x},${p.y}`;
     const same = (a: readonly Pt[], b: readonly Pt[]) => a.length === b.length && a.every((p, i) => k(p) === k(b[i]!));
@@ -1567,7 +1562,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     list.forEach((b, i) => {
       if (!ok || same(rings[i]!, after[i]!)) return;
       const polygon = { outer: after[i]!, holes: [] };
-      { const lf = lotFaults({ ...b.lot, polygon, envelope: b.envelope().envelope }, input.row, {}, relief); if (lf.length || mergeBad(b, polygon, b.envelope().envelope)) { if (D) D.push({ tidyReject: lf.map((f) => f.kind + ' ' + f.detail).join('; ') }); ok = false; return; } }
+      { const lf = lotFaults({ ...b.lot, polygon, envelope: b.envelope().envelope }, input.row, {}, relief); if (lf.length || mergeBad(b, polygon, b.envelope().envelope)) { ok = false; return; } }
       b.lot.polygon = polygon; b.lot.area = polygonArea(polygon);
     });
     const changed = list.filter((b, i) => b.lot.polygon !== was[i]!.polygon);
@@ -1808,7 +1803,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   };
   /** `need`: the fewest lots a way of cutting must make to be kept. */
   const recutRaw = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[], need: number): boolean => {
-    if (q.holes.length || (globalThis as any).__noRecut) return false;
+    if (q.holes.length) return false;
     // First as a block of its own: its street runs found afresh, one strip each, as a block's are.
     {
       const bs = blockStrips(q, input.row, settingsFor(q));
@@ -1816,14 +1811,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const left: Polygon[] = [...bs.leftover];
       for (const strip0 of bs.strips) {
         const strip = sideSmooth ? { ...strip0, smooth: sideSmooth } : strip0;
-        if ((globalThis as any).__rc) { (globalThis as any).__rcOn = polygonArea(q) > 1800 || !!(globalThis as any).__rcAll; (globalThis as any).__rc.push(` strip front=${cumulative(strip.front).at(-1)!.toFixed(1)} nf=${strip.front.length} start=${strip.start} end=${strip.end} bends=${strip.startBend.toFixed(1)},${strip.endBend.toFixed(1)} chains=${bs.chains.length} dissolved=${bs.dissolved.length}`); }
         const got = solveSplit(strip, block, []);
-        (globalThis as any).__rcOn = false;
         made.push(...got.lots);
         left.push(...(got.lots.length ? got.rest : [strip.ring]).map((r) => ({ outer: r, holes: [] })));
       }
-      const D = (globalThis as any).__rc as string[] | undefined;
-      D?.push(`recut ${Math.round(polygonArea(q))} asBlock strips=${bs.strips.length} lots=${made.length} left=${left.length}`);
       if (made.length >= need && made.every((b) => settle([...list, ...made.filter((x) => x !== b)], b))) {
         const trial = [...list, ...made];
         if (!fabricBad(trial, made)) {
@@ -1841,9 +1832,8 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
             backOpen.push(...open, ...again);
             return true;
           }
-          D?.push('  asBlock home failed');
           for (const z of undo.reverse()) z();
-        } else D?.push('  asBlock fabric');
+        }
       }
     }
     // Then a band of a lot depth along each of its street runs (the longest first), round a bulb as well as along a
@@ -1892,7 +1882,6 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         leftIn.push(...got.rest.map((r) => ({ outer: r, holes: [] })));
         free = difference(free, [{ outer: ring, holes: [] }]).filter((x) => polygonArea(x) > DUST);
       }
-      (globalThis as any).__rc?.push(`recut ${Math.round(polygonArea(q))} chainBands chains=${chains.length} d=${d.toFixed(1)} lots=${made.length}`);
       if (made.length < need || made.some((b) => !settle([...list, ...made.filter((x) => x !== b)], b))) continue;
       const trial = [...list, ...made];
       if (fabricBad(trial, made)) continue;
@@ -1911,7 +1900,6 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         backOpen.push(...open, ...again);
         return true;
       }
-      (globalThis as any).__rc?.push(`  chainBands rest failed ok=${ok}`);
       for (const z of undo.reverse()) z();
     }
     const bands: { lot: Polygon; rest: Polygon[] }[] = [{ lot: q, rest: [] }, ...squared(q)];
@@ -1920,14 +1908,11 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (signedArea(ring) < 0) ring = [...ring].reverse();
       const front = frontOf(ring);
       if (!front) continue;
-      if ((globalThis as any).__rc) (globalThis as any).__rcOn = bands.indexOf(band) < 2 && polygonArea(q) > 2000;
       const got = solveSplit({ chain: -1, ring, front, start: 'side', end: 'side', startBend: 0, endBend: 0, ...(sideSmooth ? { smooth: sideSmooth } : {}) }, block, []);
-      (globalThis as any).__rcOn = false;
-      const D = (globalThis as any).__rc as string[] | undefined; const tag = `recut ${Math.round(polygonArea(q))} band${bands.indexOf(band)} lots=${got.lots.length} rest=${got.rest.length}`;
-      if (got.lots.length < Math.max(2, need)) { D?.push(tag + ' few'); continue; }
+      if (got.lots.length < Math.max(2, need)) continue;
       if (got.lots.some((b) => !settle([...list, ...got.lots.filter((x) => x !== b)], b))) continue;
       const trial = [...list, ...got.lots];
-      if (fabricBad(trial, got.lots)) { D?.push(tag + ' fabric'); continue; }
+      if (fabricBad(trial, got.lots)) continue;
       const undo: (() => void)[] = [];
       const pieces = [...band.rest, ...got.rest.map((r) => ({ outer: r, holes: [] }))].filter((x) => polygonArea(x) > DUST);
       if (homePieces(pieces, trial, opens, q, undo) && !spills(got.lots, q) && !fabricBad(trial, trial.filter((x) => got.lots.includes(x) || x.lot.merged))) {
@@ -1935,7 +1920,6 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         for (const b of got.lots) tally(b, 1);
         return true;
       }
-      D?.push(tag + ' home');
       for (const z of undo.reverse()) z();
     }
     return false;
@@ -1946,11 +1930,11 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * take the piece among them. Kept only with no fewer lots than before, each through the whole gate and the fabric.
    */
   const reshare = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
-    if (q.holes.length || (globalThis as any).__noReshare) return false;
+    if (q.holes.length) return false;
     const near = touching(q, list).filter((b) => frontageOf(b.lot.polygon, rowUnion) > 0).slice(0, RESHARE_NEIGHBOURS);
     const sets: Built[][] = [];
     for (const a of near) sets.push([a]);
-    if (!(globalThis as any).__singles) for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) sets.push([near[i]!, near[j]!]);
+    for (let i = 0; i < near.length; i++) for (let j = i + 1; j < near.length; j++) sets.push([near[i]!, near[j]!]);
     // One lot more first; then as many lots, the piece taken in among them.
     const gap0 = gapWith([]);
     for (const extra of [1, 0]) for (const set of sets) {
@@ -1967,13 +1951,11 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       // Never onto the piece being shared out: the caller drops it once this succeeds, and land given to it would go too.
       const ok = recut(u[0]!, list, block, opens.filter((o) => o.q !== q), set.length + extra);
       const made = list.filter((b) => !lots.includes(b));
-      (globalThis as any).__rc?.push(`RS ${Math.round(polygonArea(q))} set${set.length} extra=${extra} recut=${ok} made=${made.length} backs=${backOpen.slice(backs).map((x) => Math.round(polygonArea(x)) + '/' + frontageOf(x, rowUnion).toFixed(1)).join(',')}`);
       // A gain: one lot more, or as many lots with no land left on the street that could still take a lot.
       const leftOnStreet = backOpen.slice(backs).some((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
       // Nor may it push the site mix further past its limit than it stands.
       if (ok && (made.length > set.length || (made.length === set.length && !leftOnStreet)) && mixHolds(gap0)) {
         const ff = fabricFaults(list.map((b, i) => ({ ...b.lot, id: `k${i}` })), input.row).filter((f) => f.kind === 'skewed-side');
-        (globalThis as any).__rc?.push(`RSOK ${Math.round(polygonArea(q))} skew=${ff.map((f) => f.ref).join(',')}`);
         return true;
       }
       mixBack(mix);
@@ -1990,7 +1972,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * each street is then a straight run, cut again next round.
    */
   const cornerFirst = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
-    if (q.holes.length || (globalThis as any).__noCorner) return false;
+    if (q.holes.length) return false;
     const chains = frontageChains(cleanOutline(q.outer), input.row, settingsFor(q));
     // The direction of a chain's straight part: its longest edge.
     const dirOf = (c: Chain) => {
@@ -2029,7 +2011,6 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
           if (ok && !fabricBad(trial, trial.filter((x) => x === b || x.lot.merged))) {
             list.push(b); tally(b, 1);
             backOpen.push(...open, ...again);
-            (globalThis as any).__rc?.push(`corner ${Math.round(polygonArea(q))} lot ${Math.round(b.lot.area)} again=${again.length}`);
             return true;
           }
           for (const z of undo.reverse()) z();
@@ -2045,61 +2026,11 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * passes the whole gate, its side lines within the skew limit included.
    */
   const swing = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
-    if ((globalThis as any).__noSwing) return false;
     for (const k of SWING_WIDTHS) {
       sideSmooth = k * minFrontage;
       const ok = reshare(q, list, block, opens);
       sideSmooth = 0;
-      if (ok) { (globalThis as any).__rc?.push(`swing ${Math.round(polygonArea(q))} k=${k}`); return true; }
-    }
-    return false;
-  };
-  /**
-   * A wedge of street land, deep at one end and tapering to a point, that no run of lots fits (the run's lots all need
-   * about the same depth): one legal lot is taken off an end of its street run, its side line square to the street, as a
-   * designer starts such a piece. Narrowest lot first, so what is left can take another next round. Land left with room
-   * for a lot is cut again; the rest joins open land or a lot, or, too small for any lot, stays open land on its street
-   * (a landscape block), as such land always does. Tried last, only on land every other way failed on. Off unless the
-   * trial flag is set: on the Sample suburb it resolved no piece yet (refused as too narrow at the taper, or as a through
-   * lot at a corner), so it changes no layout until that is settled.
-   */
-  const peel = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
-    if (q.holes.length || !(globalThis as any).__peel) return false;
-    let ring = q.outer;
-    if (signedArea(ring) < 0) ring = [...ring].reverse();
-    const front = frontOf(ring);
-    if (!front) return false;
-    const L = cumulative(front).at(-1)!;
-    const strip: Strip = { chain: -1, ring, front, start: 'side', end: 'side', startBend: 0, endBend: 0 };
-    for (const ty of lone().filter((x) => mixOk([x.id]))) {
-      const k = active.indexOf(ty);
-      const w0 = relief ? Math.min(frontages[k]!, ty.targetFrontage ?? frontages[k]!) : frontages[k]!;
-      for (const f of PEEL_WIDTHS) for (const fromEnd of [false, true]) {
-        const w = w0 * f;
-        if (w >= L - 1e-6) continue;
-        const cut = cutStrip(strip, [fromEnd ? L - w : w], DEFAULT_VALIDITY_PARAMS.minEdge);
-        const RC = (globalThis as any).__rc as string[] | undefined;
-        if (!cut) { RC?.push(`peelx ${Math.round(polygonArea(q))} ${ty.id} w=${w.toFixed(1)} end=${fromEnd} nocut`); continue; }
-        const lotRing = cut.pieces[fromEnd ? 1 : 0]!, restRing = cut.pieces[fromEnd ? 0 : 1]!;
-        (globalThis as any).__why = 'ok';
-        const b = freeLot({ outer: lotRing, holes: [] }, ty, block);
-        if (!b || !settle(list, b) || fabricBad([...list, b], [b])) { RC?.push(`peelx ${Math.round(polygonArea(q))} ${ty.id} w=${w.toFixed(1)} end=${fromEnd} a=${Math.round(Math.abs(signedArea(lotRing)))} ${!b ? 'free:' + (globalThis as any).__why : !settle(list, b) ? 'settle' : 'fabric'}`); continue; }
-        const trial = [...list, b];
-        const undo: (() => void)[] = [];
-        const pieces = [{ outer: restRing, holes: [] }].filter((x) => polygonArea(x) > DUST);
-        const again = pieces.filter((x) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9);
-        const open: Polygon[] = [];
-        const ok = pieces.filter((x) => !again.includes(x)).every((piece) => homePieces([piece], trial, opens, q, undo)
-          || (strandable(piece) && (open.push(piece), true))
-          || (frontageOf(piece, rowUnion) >= openSpace.accessWidth && (open.push(piece), true)));
-        if (ok && !fabricBad(trial, trial.filter((x) => x === b || x.lot.merged))) {
-          list.push(b); tally(b, 1);
-          backOpen.push(...open, ...again);
-          (globalThis as any).__rc?.push(`peel ${Math.round(polygonArea(q))} lot ${Math.round(b.lot.area)} w=${w.toFixed(1)} again=${again.length} open=${open.length}`);
-          return true;
-        }
-        for (const z of undo.reverse()) z();
-      }
+      if (ok) return true;
     }
     return false;
   };
@@ -2110,7 +2041,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * where every street part becomes lots and every lot that grows still passes the whole gate and the fabric.
    */
   const rearShare = (q: Polygon, list: Built[], block: number, opens: { q: Polygon }[]): boolean => {
-    if (q.holes.length || (globalThis as any).__noRear) return false;
+    if (q.holes.length) return false;
     const onStreet = (x: Polygon) => !crumb(x) && frontageOf(x, rowUnion) >= leastFrontage - 1e-9 && polygonArea(x) >= leastArea - 1e-9;
     // Each lot the piece touches takes the part of it between its own two side lines carried on past its rear, where
     // that part lies off the street; the lot whose side lines are met first keeps an overlap.
@@ -2135,11 +2066,10 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       shares.push({ b, part, a: front[0]!, c: front[front.length - 1]!, nv: pt(-u.y, u.x) });
       left = difference(left, part).filter((x) => polygonArea(x) > DUST);
     }
-    const RC = (globalThis as any).__rc; RC?.push(`rear? ${Math.round(polygonArea(q))} shares=${shares.map((x) => x.part.map((y) => Math.round(polygonArea(y)) + '/' + frontageOf(y, rowUnion).toFixed(1)).join('+')).join(' | ')} left=${left.map((y) => Math.round(polygonArea(y)) + '/' + frontageOf(y, rowUnion).toFixed(1)).join(',')}`);
     // What is left must be street land, every piece of it with room for a lot (crumbs join a lot below, or the cut fails).
     left = left.map((x) => (onStreet(x) ? despiked(x) : x));
     const street = left.filter(onStreet);
-    if (!shares.length || !street.length || left.some((x) => !onStreet(x) && !crumb(x))) { RC?.push('rear: left ' + left.map((x) => x.outer.length + ':' + Math.round(polygonArea(x)) + ':' + frontageOf(x, rowUnion).toFixed(1) + ':' + crumb(x)).join(' ')); return false; }
+    if (!shares.length || !street.length || left.some((x) => !onStreet(x) && !crumb(x))) return false;
     const gap0 = gapWith([]);
     const lots = [...list];
     const shapes = lots.map((b) => ({ polygon: b.lot.polygon, area: b.lot.area, merged: b.lot.merged, pocket: b.lot.pocket }));
@@ -2175,8 +2105,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       }
       if (!took) beyond.push(...part);
     }
-    RC?.push(`rear: least=${Math.round(leastArea)} grown=${grown.length} beyond=${beyond.map((x) => Math.round(polygonArea(x))).join(',')}`);
-    if (grown.some((b) => !settle(list.filter((o) => o !== b), b)) || (grown.length && fabricBad(list, grown))) { RC?.push('rear: settle/fabric ' + grown.length); return undo(); }
+    if (grown.some((b) => !settle(list.filter((o) => o !== b), b)) || (grown.length && fabricBad(list, grown))) return undo();
     // Crumbs of the cut, and land past a rear line, join open land or a lot beside them; else land past a rear line
     // must join open land or a lot: no land is left behind the lots with no way in.
     const open: Polygon[] = [];
@@ -2184,17 +2113,16 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     const loose = union([...left.filter((x) => !onStreet(x)), ...beyond]).filter((x) => polygonArea(x) >= LATTICE_CRUMB);
     const placed = loose.every((x) => homePieces([x], list, opens, q, homed)
       || (strandable(x) && (open.push(x), true)));
-    if (!placed) { for (const z of homed.reverse()) z(); const R = (x: Polygon) => x.outer.map((v) => v.x.toFixed(1) + ',' + v.y.toFixed(1)).join(' '); RC?.push('rear: unplaced ' + loose.map((x) => Math.round(polygonArea(x)) + ' use=' + usableShare(x, openSpace.parkMinWidth).toFixed(2) + ' edge=' + backsOntoEdge(x) + ' ' + R(x)).join(' / ') + '\n OPENS ' + opens.map((o) => Math.round(polygonArea(o.q)) + ':' + R(o.q)).join(' / ')); return undo(); }
+    if (!placed) { for (const z of homed.reverse()) z(); return undo(); }
     backOpen.push(...open);
     // Each street part is a lot (or a run of lots) now, else nothing changes.
     // Never onto the piece being shared out: the caller drops it once this succeeds, and land given to it would go too.
     const others = opens.filter((o) => o.q !== q);
-    for (const s of street) if (!reclaim(s, list, block, others) && !recut(s, list, block, others)) { RC?.push('rear: street part uncut'); return undo(); }
-    if (!mixHolds(gap0)) { for (const z of homed.reverse()) z(); RC?.push('rear: mix'); return undo(); }
+    for (const s of street) if (!reclaim(s, list, block, others) && !recut(s, list, block, others)) return undo();
+    if (!mixHolds(gap0)) { for (const z of homed.reverse()) z(); return undo(); }
     // No more land left open behind the lots than the street land it lets become lots: else a fresh cut would do better.
     const made = totalArea(street);
-    if (totalArea(open) > made) { for (const z of homed.reverse()) z(); RC?.push(`rear: open ${Math.round(totalArea(open))} over made ${Math.round(made)}`); return undo(); }
-    (globalThis as any).__rc?.push(`rear ${Math.round(polygonArea(q))} grown=${grown.length} street=${street.length} newLots=${list.filter((b) => !lots.includes(b)).length}`);
+    if (totalArea(open) > made) { for (const z of homed.reverse()) z(); return undo(); }
     return true;
   };
   /**
@@ -2939,8 +2867,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (failedAt.get(key) === state && !(aside && overMix.delete(key))) continue;
       mixRefused = false;
       backOpen.length = 0;
-      (globalThis as any).__rc?.push(`LOOP ${Math.round(polygonArea(r.q))} holes=${r.q.holes.map((h) => Math.abs(signedArea(h)).toExponential(1)).join(",")} n=${r.q.outer.length} front=${frontageOf(r.q, rowUnion).toFixed(1)}`);
-      if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || rearShare(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest) || swing(r.q, built[pi]!, block, rest) || peel(r.q, built[pi]!, block, rest)) {
+      if (reclaim(r.q, built[pi]!, block, rest) || recut(r.q, built[pi]!, block, rest) || cornerFirst(r.q, built[pi]!, block, rest) || rearShare(r.q, built[pi]!, block, rest) || reshare(r.q, built[pi]!, block, rest) || swing(r.q, built[pi]!, block, rest)) {
         foundAt = trials;
         const i = rest.indexOf(r); rest.splice(i, 1); homes.splice(i, 1);
         for (const q of backOpen) { const e = { q }; rest.push(e); homes.push({ poly: () => e.q, set: (x: Polygon) => { e.q = x; return true; } }); }
@@ -3162,13 +3089,6 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         continue;
       }
       const use = openSpaceUse(q, rowUnion, openSpace);
-      if ((globalThis as any).__lotDbg && use !== 'walkway' && frontageOf(q, rowUnion) >= leastFrontage - 1e-9) {
-        const why: string[] = [];
-        for (const t of active) { (globalThis as any).__why = 'ok'; const b = freeLot(q, t, block); why.push(t.id + ': ' + (b ? ('LOT settle=' + settle(built[pi]!, b) + ' fabric=' + fabricBad([...built[pi]!, b], [b])) : (globalThis as any).__why)); }
-        const sq = squared(q).map((x) => { const r: string[] = []; for (const t of active) { (globalThis as any).__why = 'ok'; const b = freeLot(x.lot, t, block); r.push(b ? 'LOT' : (globalThis as any).__why); } return r.join('|'); });
-        const c = q.outer.reduce((a, v) => ({ x: a.x + v.x / q.outer.length, y: a.y + v.y / q.outer.length }), { x: 0, y: 0 });
-        (globalThis as any).__lotDbg.push({ at: c, area: Math.round(polygonArea(q)), front: Math.round(frontageOf(q, rowUnion)), nv: q.outer.length, use, why, sq, mix: lone().map((t) => t.id + ":" + mixOk([t.id])).join(" "), ring: q.outer.map((p) => p.x.toFixed(3) + "," + p.y.toFixed(3)).join(" ") });
-      }
       if (use) { remnants.push({ polygon: q, kind: 'block', use, reason: use === 'park' ? LEFTOVER_PARK_BLOCK : LEFTOVER_WALKWAY }); continue; }
       const f = frontageOf(q, rowUnion);
       if (f < openSpace.accessWidth && backsOntoEdge(q)) { remnants.push({ polygon: q, kind: 'block', reason: BEHIND_LOTS }); continue; }
@@ -3904,8 +3824,6 @@ function unspiked(ring: readonly Pt[]): Pt[] {
   }
   return r;
 }
-function RCD(w: string) { if ((globalThis as any).__rcOn) (globalThis as any).__rc.push(w); }
-function DBGW(w: string) { (globalThis as any).__why = w; }
 function usableShare(p: Polygon, w: number): number {
   const a = polygonArea(p);
   if (a <= 0) return 0;
