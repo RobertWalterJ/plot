@@ -91,6 +91,8 @@ interface Type { storeys: number; widths: readonly number[]; depths: readonly De
 const DETACHED: Type = models.detached;
 const laneType = (kind: string): Type => (kind === 'detached' ? models.lane.detached : models.lane.attached);
 const typeOf = (kind: string): Type => (kind === 'detached' ? DETACHED : kind === 'townhouse' ? models.town : models.semi);
+/** The least depth of any house plan of a type (m), as the lots are tested with. Null for a kind with no plans. */
+export function leastPlanDepth(kind: string, lane: boolean): number | null { if (!HOUSE_KINDS.includes(kind)) return null; const t = lane ? laneType(kind) : typeOf(kind); return Math.min(...t.models.map((m) => m.depth ?? Infinity), ...t.depths.map((d) => d.from)); }
 /** The depths measured for homes of a type and width (m), or null past the widest one measured. */
 export const depthRange = (kind: string, width: number): readonly [number, number] | null => { const d = typeOf(kind).depths.find((x) => width <= x.upTo + 1e-9); return d ? [d.from, d.to] : null; };
 interface Frame { o: Pt; t: Pt; n: Pt }

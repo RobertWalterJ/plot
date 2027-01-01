@@ -15,12 +15,14 @@ import { finishedPlan } from './heldDesigns.ts';
 import { computeFabric, layoutRequest, type FabricResult, type PlacedLot } from './subdivide.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { noHouseFits } from './planEvaluation.ts';
-import { mostGain, nearer, spreadOf, type Sized } from '../principles/lotSize.ts';
+import { leastPlanDepth } from '../principles/houses.ts';
+import { mostGain, nearer, sizeCost, spreadOf, type Sized } from '../principles/lotSize.ts';
 import { laneLimit } from '../principles/lanes.ts';
 import { designDefault } from '../generators/lots/designDefaults.ts';
 import { heldMixes, planTypes, type Doc } from './docmodel.ts';
 import { otherBlocks } from './landAccount.ts';
 import { yieldFromLayout } from './yieldRun.ts';
+import { bestRowCut, type RowWants } from '../principles/rowCut.ts';
 
 export interface Plan { doc: Doc; roads: RoadResult; fabric: FabricResult }
 /** The project laid out, as the app lays it. */
@@ -144,21 +146,31 @@ function asideOf(l: PlacedLot): number {
   });
   v = own.length ? totalArea(difference([{ outer: ring, holes: [] }], own)) : l.area; behind.set(l, v = v < CRUMB ? 0 : v); return v;
 }
-/** A lot beside the size its kind of home wants: the width the rules or the project ask for, and more where its area asks for more, by the depth it aims for. A corner lot is wider by the yard on its side street and the corner itself, as the lots are cut. */
-export function sizedOf(l: PlacedLot, doc: Doc): Sized {
-  const t = planTypes(doc).find((x) => x.id === l.typology), deep = Math.min(doc.maxLotDepth ?? Infinity, l.lane ? laneLimit('lotDepth.target') : t?.targetDepth ?? DEFAULTS.lotDepth), least = l.requirements.area?.value ?? 0;
+/** What a lot of its kind wants: the width the rules or the project ask for, and more where its area asks for more, by the depth it aims for. A corner lot is wider by the yard on its side street and the corner itself, as the lots are cut. */
+export function wantsOf(l: PlacedLot, doc: Doc): { width: number; deep: number; /** What its corner adds to its width (m). */ corner: number; leastArea: number } {
+  const t = planTypes(doc).find((x) => x.id === l.typology), deep = Math.min(doc.maxLotDepth ?? Infinity, l.lane ? laneLimit('lotDepth.target') : t?.targetDepth ?? DEFAULTS.lotDepth);
   const sides = l.corner ? l.lines.filter((x) => x.role === 'exteriorSide' || x.role === 'secondFront').map((x) => x.setback) : [], yard = Math.min(...l.lines.filter((x) => x.role === 'interiorSide').map((x) => x.setback)), corner = sides.length ? Math.max(0, Math.max(...sides) - (Number.isFinite(yard) ? yard : 0)) + designDefault('design.lot.cornerExtra') : 0;
-  return { area: l.area, aside: asideOf(l), wanted: Math.max(1, deep * (Math.max(l.requirements.frontage?.value ?? 0, t?.targetFrontage ?? 0) + corner), least) };
+  return { width: Math.max(l.requirements.frontage?.value ?? 0, t?.targetFrontage ?? 0), deep, corner, leastArea: l.requirements.area?.value ?? 0 };
 }
+/** A lot beside the size its kind of home wants. */
+export function sizedOf(l: PlacedLot, doc: Doc): Sized {
+  const w = wantsOf(l, doc); return { area: l.area, aside: asideOf(l), wanted: Math.max(1, w.deep * (w.width + w.corner), w.leastArea) };
+}
+/** Deeper for its front than a lot may be by Plot's own setting (`design.lot.depthToWidth`), which lots cut in rows are held to. A corner lot is not. */
+export const tooDeep = (l: Pick<Lot, 'corner' | 'frontage' | 'depth'>): boolean => !l.corner && l.frontage > 0 && l.depth / l.frontage > designDefault('design.lot.depthToWidth') + 1e-3;
+/** The land of a plan that lies past that depth (m2). Land, and not lots, so that one lot far past it is not taken for better than three just past it. */
+const deeper = (f: Pick<FabricResult, 'lots'>) => Math.round(f.lots.filter(tooDeep).reduce((n, l) => n + l.area * (1 - (designDefault('design.lot.depthToWidth') * l.frontage) / l.depth), 0));
 const outline = (l: PlacedLot) => `${l.typology}|${l.polygon.outer.map((q) => `${Math.round(q.x * 100)},${Math.round(q.y * 100)}`).sort().join(' ')}`;
+/** Whether two plans have the same lots and the same lanes. */
+function sameLots(a: Plan, b: Plan): boolean { const c = changedLots(a, b), lanes = (p: Plan) => JSON.stringify(p.fabric.lanes.map((l) => l.polygon)); return !c.a.length && !c.b.length && lanes(a) === lanes(b); }
 /** The lots two plans of one site do not share, each beside the size it wants. A lot both have says nothing about which is better. */
 export function changedLots(a: Plan, b: Plan): { a: Sized[]; b: Sized[] } {
   const only = (p: Plan, q: Plan) => { const has = new Set(q.fabric.lots.map(outline)); return p.fabric.lots.filter((l) => !has.has(outline(l))).map((l) => sizedOf(l, p.doc)); };
   return { a: only(a, b), b: only(b, a) };
 }
-/** Which of two plans of one site is better: fewest lots that break a rule, then the least land left, then the fewest lots no house fits, then the least land added to a pond or a school, which takes land only as a last resort (SPEC 27.B2), then the lots that differ nearer the size they want. The one comparison every choice here is made by. */
-const lessOf = (a: Allocated, b: Allocated): boolean => {
-  const rank = (x: Allocated) => [x.now.failing + x.now.noStreet, Math.round(x.now.land), empty(x.plan.fabric), Math.round([...kept(x.plan).values()].reduce((n, k) => n + (LAST.has(k.use) ? k.joined : 0), 0))], d = rank(a).reduce((n, v, i) => n || v - rank(b)[i]!, 0); if (d) return d < 0;
+/** Which of two plans of one site is better: fewest failures (a lot that breaks a rule, has no street or holds no house, and a piece of land left), then the least land left, then the least land in lots too deep for their front, then the least land added to a pond or a school, which takes land only as a last resort (SPEC 27.B2), then the lots that differ nearer the size they want. The one comparison every choice here is made by. */
+export const lessOf = (a: Allocated, b: Allocated, /** Off while land is still being placed: those steps move lot lines one at a time, and the rows are cut to the limit after them. */ slim = true): boolean => {
+  const rank = (x: Allocated) => [x.now.failing + x.now.noStreet + empty(x.plan.fabric) + unallocated(x.plan.fabric).length, Math.round(x.now.land), slim ? deeper(x.plan.fabric) : 0, Math.round([...kept(x.plan).values()].reduce((n, k) => n + (LAST.has(k.use) ? k.joined : 0), 0))], d = rank(a).reduce((n, v, i) => n || v - rank(b)[i]!, 0); if (d) return d < 0;
   const c = changedLots(a.plan, b.plan); return nearer(c.a, c.b);
 };
 /**
@@ -170,32 +182,170 @@ function placed(p: Plan, relay: Relay, growth: number): Allocated {
   for (const doc of otherPlans(best.plan, unallocated(best.plan.fabric), growth)) {
     let q: Plan; try { q = relay(doc); } catch { continue; }
     // Taken only if it comes out the same laid out from its saved form.
-    const a = joinWithin(share(q, relay), relay, growth, ANY), sure = lessOf(a, best) ? confirmed(a, q, relay) : null; if (sure) best = { ...sure, was: best.was };
+    const a = joinWithin(share(q, relay), relay, growth, ANY), sure = lessOf(a, best, false) ? confirmed(a, q, relay) : null; if (sure) best = { ...sure, was: best.was };
   }
   return best.now.land < CRUMB ? best : joinWithin(best, relay, growth, ANY);
 }
 type Relay = (doc: Doc) => Plan;
 export function allocateAll(given: Plan, relay: Relay = planOf, growth = GROWTH): Allocated {
   const p = toStreet(given, relay, growth), was = { land: unallocated(given.fabric).reduce((n, x) => n + polygonArea(x), 0), failing: failing(given.fabric).length };
-  let best = placed(p, relay, growth);
-  // The same with its rows and lanes placed to reach all of the land (SPEC 27.A2, A3), kept where that comes out better. Tried where land is left, or where rear lanes may be placed and a lot is far over the size it wants.
+  const locked = new Set(given.doc.handLots.cells.map((c) => c.id));
+  let best = refined(placed(p, relay, growth), p, relay, locked);
+  // The same with its rows and lanes placed to reach all of the land (SPEC 27.A2, A3). Each start is taken to its end, and the better end is kept: a better start can come to a worse one.
+  // Tried where land is left, or where rear lanes may be placed and a lot is far over the size it wants.
   const far = () => p.doc.principles.lanes.on && p.fabric.lots.some((l) => { const z = sizedOf(l, p.doc); return z.area > (1 + WORTH) * z.wanted; });
   if (!p.doc.allLand && (unallocated(p.fabric).length || far())) {
     const doc = { ...p.doc, allLand: true }; let q: Plan | null = null; if (reaches(doc)) try { q = relay(doc); } catch { /* the plan as it was stands */ }
-    if (q && noStreet(q.fabric.lots) === 0) { const a = placed(q, relay, growth), sure = lessOf(a, best) ? confirmed(a, q, relay) : null; if (sure) best = { ...sure, was: best.was }; }
+    if (q && noStreet(q.fabric.lots) === 0 && !sameLots(q, p)) { const a = refined(placed(q, relay, growth), q, relay, locked); if (lessOf(a, best)) best = a; }
   }
-  const passed: Pt[] = [], steps = [best];
-  // A lot far from the size it wants, beside lots that could take some of its land, is opened again and shared out afresh, one at a time. It is kept where the lots it touches come out nearer the size they want and nothing is lost.
-  for (let i = 0; i < 10 && passed.length < IDLE; i++) {
-    const open = worthOpening(best.plan).find((w) => !passed.some((q) => pointInPolygon(q, w.lot.polygon))); if (!open) break;
-    const at = middleOf(open.lot.polygon.outer), a = openedAgain(best.plan, relay, at, open.gain);
-    if (a && a.now.land < Math.max(CRUMB, best.now.land + CRUMB) && a.now.failing <= best.now.failing && a.now.noStreet === 0 && empty(a.plan.fabric) <= empty(best.plan.fabric) && lessOf(a, best) && a.plan.fabric.lots.length >= best.plan.fabric.lots.length) { passed.length = 0; best = { ...a, was, lots: best.lots + a.lots, }; steps.push(best); }
-    else passed.push(at);
+  return { ...best, was, largest: Math.max(0, ...best.plan.fabric.lots.map((l) => l.area)), landlocked: landlocked(best.plan).map((b) => b.id), joined: [...kept(best.plan)].filter(([, k]) => k.joined > CRUMB).map(([id, k]) => ({ id, use: k.use, area: k.area, took: k.joined, share: k.joined / k.area, within: k.joined <= growth * k.area + CRUMB })) };
+}
+/** The stretch a street is read by when a row is cut (m), the most lots cut again together, the most plans measured for one plan and the most in one round: search limits, not standards. */
+const STRETCH = 0.5, TOGETHER = 6, CUTS = 120, ROUND = 8;
+interface Front { l: PlacedLot; c: Cell; a: Pt; b: Pt }
+/** The lots along each straight street line, in order. A lot on two streets is in two rows. */
+function rowsOf(p: Plan, locked: ReadonlySet<string>): Front[][] {
+  const cells = cellsOfPlan(p.fabric, p.doc.handLots), street = (a: Pt, b: Pt) => { const l = Math.hypot(b.x - a.x, b.y - a.y), q = { x: (a.x + b.x) / 2 + ((b.y - a.y) / l) * 0.05, y: (a.y + b.y) / 2 - ((b.x - a.x) / l) * 0.05 }; return p.roads.row.some((s) => pointInPolygon(q, s)); };
+  const fronts = p.fabric.lots.flatMap((l): Front[] => {
+    const c = cells.get(l.id); if (!c || l.accepted || locked.has(c.id)) return [];
+    const r = ccw([...c.ring]), n = r.length, on = r.map((a, i) => { const b = r[(i + 1) % n]!; return Math.hypot(b.x - a.x, b.y - a.y) > TOUCH && street(a, b); }), out: Front[] = [];
+    r.forEach((a, i) => { if (!on[i]) return; const b = r[(i + 1) % n]!, last = out[out.length - 1]; if (last && last.b === a && straight(last.a, last.b, b)) last.b = b; else out.push({ l, c, a, b }); });
+    const z = out[out.length - 1]; if (out.length > 1 && z!.b === out[0]!.a && straight(z!.a, z!.b, out[0]!.b)) { out[0]!.a = z!.a; out.pop(); } return out;
+  }).filter((f) => Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y) > 1);
+  const next = (f: Front) => fronts.find((g) => g !== f && Math.hypot(g.a.x - f.b.x, g.a.y - f.b.y) < TOUCH && straight(f.a, f.b, g.b)), after = new Map(fronts.map((f) => [f, next(f)])), led = new Set(after.values());
+  return fronts.filter((f) => !led.has(f)).map((f) => { const row = [f]; for (let g = after.get(f); g && !row.includes(g); g = after.get(g)) row.push(g); return row; });
+}
+/**
+ * A lot that runs on behind its neighbours gives up that land: each neighbour takes what lies straight behind it, between its own side
+ * lines. The one rear yard of the lot comes square again, and the land is spread over the row (SPEC 27.A3).
+ */
+function handedOn(c: Cell, fs: readonly Front[], two: Pt[][], key: string, fronts: ReadonlyMap<Cell, Front[]>, sizes: ReadonlyMap<Cell, Sized>, /** A lot beside it on the street that no house fits, which joins what the lot keeps. */ bare?: Front): { gain: number; fixes: number; key: string; used: Set<string>; cells: () => Cell[] | null }[] {
+  const [keep, give] = [0, 1].map((k) => [two[k]!, two[1 - k]!] as const).find(([a, b]) => fs.some((f) => inFront(a, f).long > 1) && !fs.some((f) => inFront(b, f).long > TOUCH)) ?? []; if (!keep || !give) return [];
+  const takes = new Map<Cell, Pt[]>(), area = (r: readonly Pt[]) => polygonArea({ outer: [...r], holes: [] }); let land = [ccw([...give])];
+  for (let i = 0; i < 40 && land.length; i++) {
+    const o = land.shift()!, by = [...fronts.keys()].filter((x) => x !== c && x !== bare?.c).map((x) => ({ x, r: takes.get(x) ?? ccw([...x.ring]) })).map((x) => ({ ...x, l: sharedLength(x.r, o) })).filter((x) => x.l > TOUCH).sort((x, y) => y.l - x.l)[0], line = by && sharedLine(by.r, o); if (!by || !line) return [];
+    const got = ahead(by.r, o, line), j = combine([{ ...by.x, ring: by.r }, { id: 'land', ring: ccw([...got.front]), typology: null }]); if (refused(j)) return []; takes.set(by.x, ccw([...j.cells[0]!.ring])); land = [...got.rest.map((r) => ccw([...r])).filter((r) => area(r) > 1e-3), ...land];
+  }
+  if (land.length || !takes.size) return [];
+  let own: Pt[] = keep; if (bare) { const j = combine([{ ...c, ring: ccw([...keep]) }, bare.c]); if (refused(j)) return []; own = ccw([...j.cells[0]!.ring]); }
+  const z = sizes.get(c)!, before = [z, ...(bare ? [sizes.get(bare.c)!] : []), ...[...takes.keys()].map((x) => sizes.get(x)!)], after = [{ area: area(own), wanted: z.wanted }, ...[...takes].map(([x, r]) => ({ area: area(r), wanted: sizes.get(x)!.wanted }))], gain = spreadOf(before).cost - spreadOf(after).cost, fixes = [fs[0]!.l, ...(bare ? [bare.l] : [])].filter(noHouse).length; if (!fixes && gain < WORTH * z.wanted) return [];
+  const made = (r: Pt[], f: readonly Front[]) => cellAt(r, f.map((x) => inFront(r, x)).sort((x, y) => y.long - x.long)[0]!.at, f[0]!.l.typology);
+  return [{ gain, fixes, key: `behind|${outline(fs[0]!.l)}|${[...(bare ? [bare.l] : []), ...[...takes.keys()].map((x) => fronts.get(x)![0]!.l)].map(outline).join('/')}|${key}`, used: new Set([c.id, ...(bare ? [bare.c.id] : []), ...[...takes.keys()].map((x) => x.id)]), cells: () => [made(own, fs), ...[...takes].map(([x, r]) => made(r, fronts.get(x)!))] }];
+}
+const byLot = (fs: readonly Front[]): Map<Cell, Front[]> => { const m = new Map<Cell, Front[]>(); for (const f of fs) m.set(f.c, [...(m.get(f.c) ?? []), f]); return m; };
+const cellAt = (ring: Pt[], q: Pt, typology: string): Cell => ({ id: `row-${Math.round(q.x * 10)}-${Math.round(q.y * 10)}`, ring, typology, front: q });
+/** The longest stretch of a street front that lies along an outline, and its middle. */
+function inFront(r: readonly Pt[], f: Front): { long: number; at: Pt } {
+  const l = Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y), u = { x: (f.b.x - f.a.x) / l, y: (f.b.y - f.a.y) / l }, t = (q: Pt) => (q.x - f.a.x) * u.x + (q.y - f.a.y) * u.y, off = (q: Pt) => Math.abs((q.y - f.a.y) * u.x - (q.x - f.a.x) * u.y); let long = 0, at = f.a;
+  r.forEach((a, i) => { const b = r[(i + 1) % r.length]!; if (off(a) > TOUCH || off(b) > TOUCH) return; const x = Math.max(0, Math.min(t(a), t(b))), y = Math.min(l, Math.max(t(a), t(b))); if (y - x > long) { long = y - x; at = { x: f.a.x + (u.x * (x + y)) / 2, y: f.a.y + (u.y * (x + y)) / 2 }; } }); return { long, at };
+}
+/** An outline without the places it runs out along a line and back again, which hold no land. */
+function withoutSpikes(r: readonly Pt[]): Pt[] {
+  const o = [...r]; for (let i = 0, same = 0; o.length > 2 && same < o.length;) {
+    const n = o.length, a = o[(i + n - 1) % n]!, b = o[i % n]!, c = o[(i + 1) % n]!, l = Math.hypot(b.x - a.x, b.y - a.y), m = Math.hypot(c.x - b.x, c.y - b.y);
+    if (l < 1e-6 || m < 1e-6 || ((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) / (l * m) < -1 + 1e-9) { o.splice(i % n, 1); same = 0; i = (i + o.length - 1) % o.length; } else { same++; i = (i + 1) % n; }
+  } return o;
+}
+/** An outline cut in two from each of its inward corners, straight on along either side that meets there. */
+function turns(ring: Pt[]): [Pt[][], string][] {
+  const n = ring.length, out: [Pt[][], string][] = [];
+  // Points along a straight side are no corners.
+  const bent = ring.filter((c, i) => !straight(ring[(i + n - 1) % n]!, c, ring[(i + 1) % n]!));
+  bent.forEach((c, i) => {
+    const a = bent[(i + bent.length - 1) % bent.length]!, b = bent[(i + 1) % bent.length]!, l = Math.hypot(c.x - a.x, c.y - a.y), m = Math.hypot(b.x - c.x, b.y - c.y); if (l < 2 || m < 2 || ((c.x - a.x) * (b.y - c.y) - (c.y - a.y) * (b.x - c.x)) / (l * m) > -0.5) return;
+    for (const d of [{ x: (c.x - a.x) / l, y: (c.y - a.y) / l }, { x: (c.x - b.x) / m, y: (c.y - b.y) / m }]) {
+      const hit = crossings(ring, c, { x: c.x + d.x * FAR, y: c.y + d.y * FAR }).find((q) => q.t > 1), two = hit && cutAlong(ring, [c, hit.p]); if (two) out.push([two.map((r) => ccw([...r])), `${c.x.toFixed(1)},${c.y.toFixed(1)}>${hit.p.x.toFixed(1)},${hit.p.y.toFixed(1)}`]);
+    }
+  });
+  // Two parts of a lot that meet only along a line with no width between them are two pieces, whatever its outline says.
+  const seen = new Set<number>(), size = (r: readonly Pt[]) => polygonArea({ outer: ccw([...r]), holes: [] }); ring.forEach((c, i) => ring.forEach((a, j) => {
+    if (j === i || (j + 1) % n === i || (i + 1) % n === j) return; const b = ring[(j + 1) % n]!, q = closestOnSegment(c, a, b); if (q.dist > TOUCH) return;
+    const go = (from: number, to: number) => { const o: Pt[] = []; for (let k = from; ; k = (k + 1) % n) { o.push(ring[k]!); if (k === to) return o; } }, two = [withoutSpikes([...go(i, j), q.pt]), withoutSpikes([q.pt, ...go((j + 1) % n, i)])]; if (two.some((r) => r.length < 3)) return; const [x, y] = two.map(size) as [number, number], k = Math.round(Math.min(x, y)); if (k < 5 || seen.has(k)) return; seen.add(k); out.push([two.map((r) => ccw([...r])), `pinch ${c.x.toFixed(1)},${c.y.toFixed(1)}`]);
+  })); return out;
+}
+/** Whether a third place is straight on from two, to within what two outlines of one line can differ by. */
+const straight = (a: Pt, b: Pt, c: Pt): boolean => { const l = Math.hypot(b.x - a.x, b.y - a.y), m = Math.hypot(c.x - b.x, c.y - b.y); return ((b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y)) / (l * m) > 0.99995; };
+/**
+ * Rows cut again at the widths that suit their lots best (SPEC 27.A4a). One lot too wide is divided, a lot no house fits or one too deep for
+ * its front is cut again with the lots beside it, and uneven lots are evened out. Each run of neighbours on one straight street line is read
+ * as a depth behind each stretch of it, and the best cut is found exactly (`bestRowCut`). The most promising are measured by the rules and
+ * with the house plans, and one is kept only where the plan comes out better by the one comparison.
+ */
+export function recutRows(from: Allocated, { locked, less, tried }: { locked: ReadonlySet<string>; less: (a: Allocated, b: Allocated) => boolean; tried: Set<string> }): Allocated {
+  let best = from, runs = 0; const ratio = designDefault('design.lot.depthToWidth'), types = planTypes(from.plan.doc).map((t) => t.id);
+  for (let again = true; again && runs < CUTS;) {
+    again = false; const p = best.plan, quick = measured(p), own = p.doc.handLots, rows = rowsOf(p, locked), ways: { gain: number; fixes: number; key: string; used: Set<string>; cells: () => Cell[] | null }[] = [];
+    for (const row of rows) for (let i = 0; i < row.length; i++) for (let j = i; j < Math.min(row.length, i + TOGETHER); j++) {
+      const part = row.slice(i, j + 1), ls = part.map((f) => f.l), first = ls[0]!; if (!!ls[j - i]!.lane !== !!first.lane) break;
+      if (new Set(ls).size < ls.length) break; const bad = ls.filter((l) => noHouse(l) || tooDeep(l) || l.status === 'action').length, mixed = ls.some((l) => l.typology !== first.typology); if (mixed && !bad) continue;
+      const ring = part.length === 1 ? ccw([...part[0]!.c.ring]) : (() => { const m = combine(part.map((f) => f.c)); return refused(m) ? null : ccw([...m.cells[0]!.ring]); })(); if (!ring) break;
+      const a = part[0]!.a, b = part[j - i]!.b, len = Math.hypot(b.x - a.x, b.y - a.y), u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len }, n = Math.max(1, Math.round(len / STRETCH)), step = len / n, place = (s: number, t: number): Pt => ({ x: a.x + u.x * s - u.y * t, y: a.y + u.y * s + u.x * t });
+      const back = (s: number) => crossings(ring, place(s, 0), place(s, FAR)).find((c) => c.t > TOUCH) ?? null, depths = Array.from({ length: n }, (_, k) => back((k + 0.5) * step)?.t ?? 0);
+      const now = spreadOf(ls.map((l) => sizedOf(l, p.doc))).cost, road = (q: Pt) => p.roads.row.some((s) => pointInPolygon(q, s)), ends = [road(place(-8, 10)), road(place(len + 8, 10))] as const;
+      // Lots that stand keep their kind. Where one holds no house or breaks a rule, the other kinds the plan is made of are tried as well: a lone townhouse lot may hold a detached house.
+      for (const t of bad ? types : [first.typology]) {
+        const like = ls.filter((l) => l.typology === t), one = like.find((l) => !l.corner) ?? like[0] ?? p.fabric.lots.find((l) => l.typology === t && !l.corner && !!l.lane === !!first.lane); if (!one) continue;
+        const want = wantsOf(one, p.doc), more = Math.max(wantsOf({ ...one, corner: true }, p.doc).corner, ...like.map((l) => wantsOf(l, p.doc).corner)), set = (l: PlacedLot, role: string) => Math.max(0, ...l.lines.filter((x) => x.role === role).map((x) => x.setback));
+        const plans = leastPlanDepth(one.kind, !!one.lane); if (plans === null) continue;
+        const w: RowWants = { wanted: Math.max(want.deep * want.width, want.leastArea, 1), leastArea: want.leastArea, leastWidth: want.width, leastDepth: plans + Math.min(...(like.length ? like : [one]).map((l) => set(l, 'front') + set(l, 'rear'))), ratio, corner: [ends[0] ? more : null, ends[1] ? more : null] };
+        // Where a lot holds no house now, the land its house stands on is asked to be deeper too: the plans that fit may need more than the least.
+        for (const w1 of bad ? [w, { ...w, turn: set(one, 'rear') }, { ...w, leastDepth: w.leastDepth + 4 }] : [w]) {
+          const cut = bestRowCut(depths, step, w1), gain = now - cut.cost, fixes = bad - cut.fails; if (fixes < 0 || (!fixes && gain < WORTH * w.wanted) || (ls.length === 1 && !cut.at.length && t === first.typology)) continue;
+          ways.push({ gain, fixes, key: `${ls.map(outline).join('/')}|${t}|${cut.at.map((x) => x.toFixed(2)).join()}`, used: new Set(part.map((f) => f.c.id)), cells: () => {
+            const out: Pt[][] = []; let rest = ring;
+            for (const s of cut.at) { const hit = back(s); if (!hit) return null; const two = cutAlong(rest, [place(s, 0), hit.p]); if (!two) return null; const k = pointInPolygon(place(s - 0.1, 0.1), { outer: ccw([...two[0]]), holes: [] }) ? 0 : 1; out.push(ccw([...two[k]!])); rest = ccw([...two[1 - k]!]); }
+            const at = [0, ...cut.at, len]; return [...out, rest].map((r, k) => cellAt(r, place((at[k]! + at[k + 1]!) / 2, 0), t));
+          } });
+        }
+      }
+    }
+    // A lot that wraps round a corner of something else and has more than one street front is divided at that corner, where each part keeps a front.
+    const fronts = byLot(rows.flat()), sizes = new Map([...fronts].map(([c, fs]) => [c, sizedOf(fs[0]!.l, p.doc)]));
+    for (const row of rows) row.forEach((f, i) => { if (noHouse(f.l)) for (const g of [row[i - 1], row[i + 1]]) if (g && g.c !== f.c && !noHouse(g.l)) for (const [two, key] of turns(ccw([...g.c.ring]))) ways.push(...handedOn(g.c, fronts.get(g.c)!, two, key, fronts, sizes, f)); });
+    for (const [c, fs] of fronts) {
+      const z = sizes.get(c)!; if (!((z.aside ?? 0) < CRUMB)) for (const [two, key] of turns(ccw([...c.ring]))) ways.push(...handedOn(c, fs, two, key, fronts, sizes));
+      if (z.area < 2 * z.wanted) continue;
+      for (const [two, key] of turns(ccw([...c.ring]))) {
+        const at = two.map((r) => fs.map((f) => inFront(r, f)).sort((x, y) => y.long - x.long)[0]!); if (at.some((x) => x.long < 1)) continue;
+        const cost = two.reduce((n, r) => n + (polygonArea({ outer: r, holes: [] }) - z.wanted) ** 2 / z.wanted, 0), gain = sizeCost(z) - cost; if (gain < WORTH * z.wanted) continue;
+        ways.push({ gain, fixes: 0, key: `${outline(fs[0]!.l)}|${key}`, used: new Set([c.id]), cells: () => two.map((r, k) => cellAt(r, at[k]!.at, fs[0]!.l.typology)) });
+      }
+    }
+    ways.sort((x, y) => Math.sign(y.fixes) - Math.sign(x.fixes) || y.gain - x.gain);
+    // The best few are measured and the best of those is kept, so that one repair does not use up land a better one needs.
+    let next: Allocated | null = null, seen = 0; const good: string[] = [];
+    for (const way of ways) {
+      if (runs >= CUTS || (next && seen >= ROUND)) break; if (tried.has(way.key)) continue; tried.add(way.key); const cells = way.cells(); if (!cells) continue; runs++; seen++;
+      let plan: Plan; try { plan = quick({ ...p.doc, handLots: { base: [...(p.fabric.hand?.base ?? own.base)], cells: [...own.cells.filter((c) => !way.used.has(c.id)), ...cells] } }); } catch { continue; }
+      const a: Allocated = { ...best, plan, now: { land: unallocated(plan.fabric).reduce((n, x) => n + polygonArea(x), 0), failing: failing(plan.fabric).length, noStreet: noStreet(plan.fabric.lots) }, lots: best.lots + cells.length };
+      // A change that leaves the worst of its lots further off than before has to bring enough for it.
+      const c = changedLots(plan, best.plan), worth = spreadOf(c.a).worst <= spreadOf(c.b).worst + 1e-3 || way.fixes > 0 || deeper(plan.fabric) < deeper(best.plan.fabric) || spreadOf(c.b).cost - spreadOf(c.a).cost >= WORTH * Math.min(...c.b.map((x) => x.wanted), Infinity);
+      if (worth && a.now.failing <= best.now.failing && less(a, next ?? best)) { next = a; good.push(way.key); }
+    }
+    if (next) { best = next; again = true; for (const k of good) tried.delete(k); }
+  }
+  return best;
+}
+/**
+ * A plan with its land placed, its large lots shared out, and then its rows cut again, twice over where the cuts leave more to share. Every
+ * step is kept only where the plan is better for it, so the end is never worse than the start. It comes out the same from its saved form.
+ */
+function refined(from: Allocated, p: Plan, relay: Relay, locked: ReadonlySet<string>): Allocated {
+  const tried = new Set<string>(), steps = [from], passed: Pt[] = []; let best = from;
+  for (let round = 0; round < 2; round++) {
+    passed.length = 0;
+    // A lot far from the size it wants, beside lots that could take some of its land, is opened again and shared out afresh, one at a time. It is kept where the lots it touches come out nearer the size they want and nothing is lost.
+    for (let i = 0; i < 10 && passed.length < IDLE; i++) {
+      const open = worthOpening(best.plan).find((w) => !passed.some((q) => pointInPolygon(q, w.lot.polygon))); if (!open) break;
+      const at = middleOf(open.lot.polygon.outer), a = openedAgain(best.plan, relay, at, open.gain);
+      if (a && a.now.land < Math.max(CRUMB, best.now.land + CRUMB) && a.now.failing <= best.now.failing && a.now.noStreet === 0 && empty(a.plan.fabric) <= empty(best.plan.fabric) && lessOf(a, best, round > 0) && a.plan.fabric.lots.length >= best.plan.fabric.lots.length) { passed.length = 0; best = { ...a, lots: best.lots + a.lots }; steps.push(best); }
+      else passed.push(at);
+    }
+    const cut = recutRows(best, { locked, less: lessOf, tried }); if (cut === best) break; best = cut; steps.push(cut);
   }
   // The last step that comes out the same when the plan is laid out from its saved form.
   let sure: Allocated | null = null; while (!sure && steps.length) sure = confirmed(steps.pop()!, p, relay);
-  best = sure ?? { ...best, plan: p, now: { land: unallocated(p.fabric).reduce((n, x) => n + polygonArea(x), 0), failing: failing(p.fabric).length, noStreet: noStreet(p.fabric.lots) }, lots: 0 };
-  return { ...best, was, largest: Math.max(0, ...best.plan.fabric.lots.map((l) => l.area)), landlocked: landlocked(best.plan).map((b) => b.id), joined: [...kept(best.plan)].filter(([, k]) => k.joined > CRUMB).map(([id, k]) => ({ id, use: k.use, area: k.area, took: k.joined, share: k.joined / k.area, within: k.joined <= growth * k.area + CRUMB })) };
+  return sure ?? { ...from, plan: p, now: { land: unallocated(p.fabric).reduce((n, x) => n + polygonArea(x), 0), failing: failing(p.fabric).length, noStreet: noStreet(p.fabric.lots) }, lots: 0 };
 }
 /** A lot is opened again where sharing its land could bring it and the lots beside it this much nearer the size they want, as a share of the size it wants: a design setting, not a standard. */
 const WORTH = 0.5;
@@ -211,7 +361,7 @@ function openedAgain(p: Plan, relay: (doc: Plan['doc']) => Plan, at: Pt, gain: n
   const r = ccw(cell.ring), ways = [facets(r).flatMap((x) => atDepth(x, p)), atDepth(r, p).flatMap((x) => facets(x)), facets(r), facets(r, 24, true), facets(r).flatMap(halves), halves(r)].map((x) => x.map((q): Part => ({ r: q, from: -1 })));
   const quick = measured(p), cost = (f: FabricResult) => spreadOf(f.lots.map((l) => sizedOf(l, p.doc))).cost, given = cost(p.fabric); let best: Allocated | null = null;
   // Enough ways once one gives half of all that sharing could.
-  for (const w of ways) { const a = oneRear(shareOut(p, quick, w, [], cell), p, quick); if (a.now.land < CRUMB && a.now.noStreet === 0 && (!best || lessOf(a, best))) best = a; if (best && best.now.failing <= failing(p.fabric).length && cost(best.plan.fabric) < given - gain / 2) break; }
+  for (const w of ways) { const a = oneRear(shareOut(p, quick, w, [], cell), p, quick); if (a.now.land < CRUMB && a.now.noStreet === 0 && (!best || lessOf(a, best, false))) best = a; if (best && best.now.failing <= failing(p.fabric).length && cost(best.plan.fabric) < given - gain / 2) break; }
   return best;
 }
 /** Blocks the plan keeps (a park, a school, a parcel) with no line on a street, their own or of a piece of the same block between. */
@@ -257,7 +407,7 @@ function share(p: Plan, relay: (doc: Plan['doc']) => Plan): Allocated {
   return shared(p, measured(p));
 }
 function shared(p: Plan, relay: (doc: Plan['doc']) => Plan): Allocated {
-  const less = lessOf;
+  const less = (x: Allocated, y: Allocated) => lessOf(x, y, false);
   const plain = [...cellsOfPlan(p.fabric, p.doc.handLots).values()].filter((c) => c.typology === null).map((c, from): Part => ({ r: ccw(c.ring), from }));
   // Land that runs all the way round a kept block is cut along the block's own sides first: Plot's row cutter and lot tools pass over a piece with a hole in it.
   const round = p.fabric.remnants.filter((r) => undecided(r) && r.polygon.holes.length).flatMap((r, i) => simple(r.polygon).map((x): Part => ({ r: ccw([...x.outer]), from: plain.length + i }))), whole = [...plain, ...round];
@@ -449,13 +599,24 @@ export function unread(p: Plan): Polygon[] {
   const f = p.fabric, all = union([...p.roads.row, ...p.roads.excluded, ...f.lots.map((l) => l.polygon), ...f.remnants.map((r) => r.polygon), ...f.lanes.flatMap((l) => l.polygon), ...f.walkways.flatMap((w) => w.polygon), ...f.openSpace, ...otherBlocks(p.doc).filter((b) => b.program).map((b) => b.polygon)]);
   return difference([{ outer: [...p.doc.boundary], holes: [] }], all).filter((g) => polygonArea(g) > CRUMB);
 }
+export interface LargeLot { id: string; area: number; wanted: number; why: string }
+/** Each lot more than half as large again as it wants to be, and why it is not divided (SPEC 27.A4a). */
+export function largeLots(p: Plan): LargeLot[] {
+  const fronts = rowsOf(p, new Set()).flat(), ratio = designDefault('design.lot.depthToWidth'), m = (x: number) => `${x.toFixed(1)} m`;
+  return p.fabric.lots.flatMap((l) => {
+    const z = sizedOf(l, p.doc); if (z.area <= (1 + WORTH) * z.wanted) return [];
+    const w = wantsOf(l, p.doc), wide = Math.max(0, ...fronts.filter((f) => f.l === l).map((f) => Math.hypot(f.b.x - f.a.x, f.b.y - f.a.y))), need = 2 * w.width + w.corner;
+    const why = l.accepted ? 'The planner accepted it.' : wide < need ? `Its longest straight street front is ${m(wide)}. Two lots need ${m(need)}.` : !l.corner && l.depth / (wide / 2) > ratio ? `Two lots on its ${m(wide)} front would be ${m(l.depth)} deep, more than ${ratio} times their width.` : 'Its front is wide enough for two, but no division was found where each part holds a house, meets the rules and comes nearer the size wanted.';
+    return [{ id: l.id, area: l.area, wanted: z.wanted, why }];
+  });
+}
 /**
  * A project laid out with every piece of its land in use, or why there is no such plan and where the land is. A plan with land that
- * belongs to nothing, a lot with no street, a lot that breaks a rule or a kept block cut off from its street is not given back as a plan.
+ * belongs to nothing, a lot with no street, a lot that breaks a rule, a lot no house fits or a kept block cut off from its street is not given back as a plan.
  */
 export function allocate(doc: Doc, growth = GROWTH): { plan: Allocated } | { none: string; land: Polygon[] } {
-  const a = allocateAll(planOf(doc), planOf, growth), land = [...unallocated(a.plan.fabric), ...unread(a.plan)], bad = failing(a.plan.fabric).length, cut = a.landlocked ?? [];
-  const none = [land.length ? `${Math.round(totalArea(land)).toLocaleString('en-CA')} m² that no lot, park or parcel can take within its limits` : '', a.now.noStreet ? `${a.now.noStreet} lots with no street` : '', bad ? `${bad} lots that break a rule` : '', cut.length ? `${cut.length} blocks with no way to a street` : ''].filter(Boolean);
+  const a = allocateAll(planOf(doc), planOf, growth), land = [...unallocated(a.plan.fabric), ...unread(a.plan)], bad = failing(a.plan.fabric).length, bare = empty(a.plan.fabric), cut = a.landlocked ?? [];
+  const none = [land.length ? `${Math.round(totalArea(land)).toLocaleString('en-CA')} m² that no lot, park or parcel can take within its limits` : '', a.now.noStreet ? `${a.now.noStreet} lots with no street` : '', bad ? `${bad} lots that break a rule` : '', bare ? `${bare} lots that no house fits` : '', cut.length ? `${cut.length} blocks with no way to a street` : ''].filter(Boolean);
   return none.length ? { none: `No plan was found that uses all of this land: ${none.join('; ')}.`, land } : { plan: a };
 }
 /**
