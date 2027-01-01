@@ -14,6 +14,7 @@
 import { difference, intersection, offset, polygonArea, totalArea, type Polygon } from '../geometry/index.ts';
 import { landPast } from '../generators/lots/depth.ts';
 import { undecided } from '../generators/lots/hand.ts';
+import { laneUse, lotForm, type LaneUse, type LotForm } from '../generators/lots/lotForm.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
 import { landOf, landOfTown, type BlockUseOfLand } from '../principles/blockWings.ts';
 import { takesHouse } from '../principles/houses.ts';
@@ -59,6 +60,8 @@ export interface Evaluation {
     /** Lanes, drives and parking inside development blocks: land (m2), and homes with their garage on one. */ privateLanes: number; privateLaneHomes: number;
     /** Public walkways between lots: how many, and their land (m2). */ walkways: number; walkwayLand: number;
   };
+  /** How plain each lot is, and what each rear lane is used for. Reported and never scored: how much either should count is not settled (SPEC 26.20). */
+  form: { lots: LotForm[]; lanes: LaneUse[] };
   undecided: {
     /** No lots and no use (m2). */ open: number;
     /** The part of that farther than the depth of a lot from any street: only a street or a use of its own settles it. */ beyond: number;
@@ -82,6 +85,8 @@ const laneHomesOf = (b: PlacedBrief): number => (b.town?.rows ?? []).reduce((m, 
 const fits = new WeakMap<object, boolean>();
 /** No house plan fits the lot. Asked of the lot itself, so one cut by hand or measured under other rules is read the same way. */
 export function noHouseFits(l: Lot): boolean { if (l.status === 'action') return false; let ok = fits.get(l); if (ok === undefined) { ok = takesHouse(l); fits.set(l, ok); } return !ok; }
+const forms = new WeakMap<object, LotForm>();
+const formOf = (l: Lot): LotForm => { let f = forms.get(l); if (!f) { f = lotForm(l); forms.set(l, f); } return f; };
 /** Whether buildings are drawn for a block. Homes estimated from its size are not a design. */
 export const arranged = (b: PlacedBrief): boolean => !!(b.town || b.flats || b.plan || b.shops);
 
@@ -119,6 +124,7 @@ export function evaluatePlan(doc: Doc, roads: Pick<RoadResult, 'row'>, f: Laid, 
       privateLanes: laid.reduce((s, u) => s + u.paved, 0), privateLaneHomes: build.reduce((n, b) => n + laneHomesOf(b), 0),
       walkways: (f.walkways ?? []).filter((w) => w.polygon.some((p) => on(p) > SAME)).length, walkwayLand: (f.walkways ?? []).flatMap((w) => w.polygon).reduce((s, p) => s + on(p), 0),
     },
+    form: { lots: lots.map(formOf), lanes: (f.lanes ?? []).filter((l) => !land || l.polygon.some((p) => on(p) > SAME)).map((l) => laneUse(l, roads.row, f.lots, (f.placed ?? []).filter((b) => !OPEN_USES.includes(b.use)).map((b) => b.polygon))) },
     undecided: {
       open: totalArea(open), beyond: open.length ? totalArea(difference(open, offset([...roads.row], depth))) : 0,
       held: held.reduce((s, p) => s + on(p), 0), unplanned: laid.reduce((s, u) => s + u.unplanned, 0),

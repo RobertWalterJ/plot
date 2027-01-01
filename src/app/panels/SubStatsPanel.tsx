@@ -9,6 +9,7 @@ import { typologyFill } from '../theme.ts';
 import { BUILD_INFO } from '../buildInfo.ts';
 import { DEFAULTS } from '../defaults.ts';
 import { landAccount, landPlanOf, type LandAccount } from '../landAccount.ts';
+import { usedShare } from '../../generators/lots/lotForm.ts';
 import { evaluatePlan, type Evaluation } from '../planEvaluation.ts';
 import { planSettings } from '../planSettings.ts';
 import { homesOf } from '../yieldRun.ts';
@@ -46,6 +47,19 @@ function usePlanEvaluation(): Evaluation | null {
   return useMemo(() => (roads && fabric ? evaluatePlan(doc, roads, fabric) : null), [doc.zones, doc.maxLotDepth, roads, fabric]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+/** How plain the lots are and what the rear lanes are used for. Information only (SPEC 26.20). */
+function LotForms({ e }: { e: Evaluation }) {
+  const { lots, lanes } = e.form; if (!lots.length) return null;
+  const least = lots.reduce((a, b) => (b.plain < a.plain ? b : a)), part = (v: number) => pct(v * 100);
+  return (
+    <dl className="facts" data-testid="lot-form">
+      <dt>Lots filling a plain rectangle, on average</dt><dd>{part(lots.reduce((n, l) => n + l.plain, 0) / lots.length)}</dd>
+      <dt>Least regular lot</dt><dd>{least.id}, {part(least.plain)}</dd>
+      {lanes.map((l) => <Fragment key={l.id}><dt>{lanes.length > 1 ? `Rear lane ${l.id}` : 'Rear lane'} used along its two sides</dt><dd>{part(usedShare(l))}, {l.lots} {l.lots === 1 ? 'lot' : 'lots'}</dd></Fragment>)}
+    </dl>
+  );
+}
+
 /** Where the land goes, with developable land that has no lots or use yet on a line of its own. */
 function LandUse({ site }: { site: number }) {
   const a = useLandAccount(), e = usePlanEvaluation(), share = (v: number) => (site ? `${ha(v)} (${pct((v / site) * 100)})` : ha(v));
@@ -63,6 +77,7 @@ function LandUse({ site }: { site: number }) {
         {e.deep.idle >= 50 && <><dt>In lots, more than {e.depth} m from the front</dt><dd data-testid="land-idle">{share(e.deep.idle)}</dd></>}
         {e.deep.chosen >= 50 && <><dt>In lots you chose to make deeper</dt><dd data-testid="land-chosen">{share(e.deep.chosen)}</dd></>}
       </dl>
+      <LotForms e={e} />
       {e.buildings.blocks.length > 0 && <p className="muted small" data-testid="land-no-plan">No building arrangement yet: {e.buildings.blocks.join(', ')}.</p>}
     </>
   );

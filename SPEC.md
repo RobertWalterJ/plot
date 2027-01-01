@@ -2645,6 +2645,29 @@ A plan is taken only if it comes out the same when laid out from its saved form.
 - It takes from under a second to about 22 minutes a site, and 2.1 times as long as the last build over all 27 (four sites at a time on a four-core machine). Two plans are finished in place of one.
 - A piece under 0.5 m² can stay between two outlines that were rounded apart. The largest seen is 0.1 m².
 
+### 26.20 The shape of a lot and the use of a lane
+Two measures of a finished plan, built 2027-01-01. **They are reported and choose nothing.** How much each should count is open (27.G).
+
+- **How plain a lot is:** its area over the area of the smallest rectangle round it, at any angle. A plain rectangle is 100%, a triangle 50%. The land of that rectangle the lot does not fill is given in square metres.
+- **What a lane is used for:** the length of its two sides beside lots with their garage on it, beside lots that could do without it, beside development blocks, and beside nothing. Its ends on a street are left out.
+
+They are in the one reading of a plan (26.16, `form`) and on the Results panel. `src/generators/lots/lotForm.ts`. A low figure is a question and not a fault: a lot on a turning circle is a pie for a good reason, and a test site with four of them has 34 lots of its 78 under three quarters.
+
+**The faults behind uneven plans.** Each is recorded by a test that fails today and is turned round when it is corrected.
+
+| Fault | Test | State |
+|---|---|---|
+| A street corner is rounded from one end, with a short step left at the other, so its middle is to one side. A block the same both ways is cut two ways, and 1 mm can move a side line 0.3 m | `even-corners`, `corner-target` | Correction written and held back, see below |
+| The short chords of a corner past its middle read as a second street front, so a corner lot's target counts its front yard as its side yard | `corner-target` | Held back with it |
+| The score reads the area of a lot and not its shape | `lane-faults` | Waits for the weights |
+| Kinds of home are shared out before the shape of the lots is known, and the search for a division stops early | `lane-faults` | Open |
+| A row exactly as deep as the least a lane lot needs is read 1 mm short | `lane-faults` | Open |
+| A lot far over the size its kind wants is not offered as another kind unless it breaks a rule. The score already counts an oversized semi as worse than a single of the same size, and nothing tries the change | none yet | Open, with the step above for kinds of home |
+
+**Why even corners are held back.** With a corner drawn evenly and its lot measured rightly, a block the same both ways is cut the same both ways and 10 mm moves no side line more than 11 mm. But the line from the middle of an even corner is then an exact diagonal, and the cutter takes it: two triangles at a street corner in place of a plain corner lot. The uneven corner kept most of these out by accident. Over the 27 test sites the lots filling less than three quarters of their rectangle went from 164 to 184. One site was left with 127 m² that belongs to nothing and a lot no house fits, and another with a lot no house fits. No site has either today.
+
+**Counting shape in the allocation step is not enough by itself.** Tried at one and at four times the weight of size on four sites, it removed the wedges on one and some of them on another, and left the other two as they were. The corner is divided in the first layout, before that score is read. So shape has to count where a block is first divided as well, and even corners go in with that and not before it.
+
 ## 27. Decisions of 31 December 2026: all land used, and a search that can say how good a plan is
 
 These are the maintainer's decisions. Where an earlier passage says otherwise, this section governs, and the passage says so. Everything not named here stands. The table at the end says what is built.
@@ -2688,7 +2711,8 @@ These are the maintainer's decisions. Where an earlier passage says otherwise, t
 
 ### 27.G Open
 Only these are open. A question not listed here is answered in 27.I or in the section itself.
-- Alert thresholds and score weights.
+- Alert thresholds and score weights, among them how much the shape of a lot and the use of a lane count (26.20).
+- Whether the score should measure a lot against the preferred frontage and depth of its kind as well as the area.
 - When the allocation step is switched on in the app.
 - Plans that change when a site is turned or nudged. This is a fault to fix, not a question for the maintainer.
 
@@ -2745,3 +2769,7 @@ The maintainer has answered these. Read this list before asking a question. If s
 | One score or separate measures? | One score inside, after the hard rules. Measures are shown separately | E1 |
 | How is efficiency measured? | In physical terms, not dollars: road against yield, infrastructure against saleable land | E2 |
 | Does a conservation subdivision earn a premium in the score? | Yes, where the form is properly achieved. The planner enters the figure | F |
+| What is a rear lane for? | To serve lots. How much of a lane lots can use counts in the score, and so does how plain the lots are. How much each counts is open (27.G) | E1, 26.20 |
+| May a lane bend or jog? | Yes, where it gives a better design and the vehicles that use it can get round. Its corners may be sharper than a street's | 26.20 |
+| Are wedge lots at a street corner a good result? | No. They are legal and not ideal, and a score that prefers them is missing something | E1, 26.20 |
+| Where a lot must be far larger than wanted, which kind of home should have it? | A single. A very large semi or townhouse lot is worse than a single of the same size | A3, A4, 26.20 |
