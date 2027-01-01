@@ -2646,7 +2646,7 @@ A plan is taken only if it comes out the same when laid out from its saved form.
 - A piece under 0.5 m² can stay between two outlines that were rounded apart. The largest seen is 0.1 m².
 
 ### 26.20 The shape of a lot and the use of a lane
-Two measures of a finished plan, built 2027-01-01. **They are reported and choose nothing.** How much each should count is open (27.G).
+Two measures of a finished plan, built 2027-01-01. **They are reported and choose nothing.** The shape of a lot is to count as much as its size (27.I), which is not built; how much the use of a lane counts is open (27.G).
 
 - **How plain a lot is:** its area over the area of the smallest rectangle round it, at any angle. A plain rectangle is 100%, a triangle 50%. The land of that rectangle the lot does not fill is given in square metres.
 - **What a lane is used for:** the length of its two sides beside lots with their garage on it, beside lots that could do without it, beside development blocks, and beside nothing. Its ends on a street are left out.
@@ -2711,7 +2711,7 @@ These are the maintainer's decisions. Where an earlier passage says otherwise, t
 
 ### 27.G Open
 Only these are open. A question not listed here is answered in 27.I or in the section itself.
-- Alert thresholds and score weights, among them how much the shape of a lot and the use of a lane count (26.20).
+- Alert thresholds and score weights, among them how much the use of a lane counts (26.20).
 - Whether the score should measure a lot against the preferred frontage and depth of its kind as well as the area.
 - When the allocation step is switched on in the app.
 - Plans that change when a site is turned or nudged. This is a fault to fix, not a question for the maintainer.
@@ -2769,7 +2769,10 @@ The maintainer has answered these. Read this list before asking a question. If s
 | One score or separate measures? | One score inside, after the hard rules. Measures are shown separately | E1 |
 | How is efficiency measured? | In physical terms, not dollars: road against yield, infrastructure against saleable land | E2 |
 | Does a conservation subdivision earn a premium in the score? | Yes, where the form is properly achieved. The planner enters the figure | F |
-| What is a rear lane for? | To serve lots. How much of a lane lots can use counts in the score, and so does how plain the lots are. How much each counts is open (27.G) | E1, 26.20 |
+| What is a rear lane for? | To serve lots. How much of a lane lots can use counts in the score, and so does how plain the lots are. How much lane use counts is open (27.G) | E1, 26.20 |
 | May a lane bend or jog? | Yes, where it gives a better design and the vehicles that use it can get round. Its corners may be sharper than a street's | 26.20 |
 | Are wedge lots at a street corner a good result? | No. They are legal and not ideal, and a score that prefers them is missing something | E1, 26.20 |
 | Where a lot must be far larger than wanted, which kind of home should have it? | A single. A very large semi or townhouse lot is worse than a single of the same size | A3, A4, 26.20 |
+| How much does the shape of a lot count against its size? | Equally, when a block is first divided and in the score. Pie lots on a turning circle are left out | E1, 26.20 |
+| Are both corners of a street end drawn alike? | Yes, together with the count of shape. If any test site gets worse, the step stops and is reported | 26.20 |
+| May a proven bound rule out a trial plan? | Not yet. Bounds order the trials and are logged. None is dropped until the method is checked against every step of the comparison and the homes a block may really have | D1 |
