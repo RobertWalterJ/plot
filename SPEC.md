@@ -2594,28 +2594,32 @@ A plan is taken only if it comes out the same when laid out from its saved form.
 | Site | Land left over (m²) | Lots | Largest lot (m²) | Land joined to blocks |
 |---|---|---|---|---|
 | A park and a parcel on a bent block with lanes | 3,482 to 0 | 30 to 29 | 1,762 to 1,850 | park 404 m² (10.0%), townhouse 263 m² (10.0%) |
-| A park, a parcel and a pond on a block with a lane | 3,883 to 0 | 23 to 28 | 958 to 2,477 | pond 68 m² (6.7%) |
-| Two fixed streets with a park and a school set back from them | 17,630 to 0 | 32 to 36 | 1,920 to 6,580 | park 300 m² (10.0%), school 540 m² (10.0%) |
+| A park, a parcel and a pond on a block with a lane | 3,883 to 0 | 23 to 29 | 958 to 1,530 | pond 34 m² (3.3%) |
+| Two fixed streets with a park and a school set back from them | 17,630 to 0 | 32 to 43 | 1,920 to 7,041 | park 300 m² (10.0%), school 540 m² (10.0%) |
 | A park in the middle of a block | 148 to 0 | 24 to 26 | 1,527 to 938 | park 250 m² (10.0%) |
 | A park 1.5 m short of its street | 712 to 0 | 46 to 48 | 907 to 907 | park 90 m² (3.8%) |
-| A parcel on one side of a block | 1,037 to 0 | 27 to 27 | 889 to 1,631 | none |
-| A park and a parcel, one street at a slope, a lane | 2,996 to 0 | 26 to 28 | 1,483 to 1,535 | none |
+| A parcel on one side of a block | 1,037 to 0 | 27 to 28 | 889 to 1,000 | none |
+| A park and a parcel, one street at a slope, a lane | 2,996 to 0 | 26 to 27 | 1,483 to 1,751 | none |
 | The same at other sizes | 2,501 to 0 | 32 to 33 | 1,022 to 1,438 | none |
 | The same, 86 to 90 m deep | 0 to 0 | 24 to 24 | 723 to 723 | townhouse 1,221 m² (44.6%), by the first layout and not by this step |
 | The same, 118 to 128 m deep | 2,358 to 0 | 35 to 34 | 1,048 to 1,456 | none |
-| A triangle with a park and a parcel | 1,479 to 0 | 24 to 23 | 1,315 to 1,338 | none |
+| A triangle with a park and a parcel | 1,479 to 0 | 24 to 22 | 1,315 to 1,315 | none |
 | 139 by 336 m with a park and mixed use, lanes | 5,653 to 0 | 52 to 51 | 895 to 1,387 | none |
-| 128 m deep, nothing on it | 301 to 0 | 38 to 38 | 2,511 to 1,367 | none |
+| 128 m deep, nothing on it | 301 to 0 | 38 to 38 | 2,511 to 1,261 | none |
 | An L-shaped block | 133 to 0 | 36 to 36 | 800 to 892 | none |
 | A site with a slanted side, streets by Plot | 0 to 0 | 139 to 140 | 1,406 to 1,140 | none |
 | An L-shaped site, streets by Plot | 594 to 0 | 155 to 153 | 2,746 to 2,746 | none |
 | A six-sided site with open space, streets by Plot | 37 to 0 | 74 to 75 | 1,520 to 1,409 | none |
 
 **What it does not do well yet:**
-- Lots can be very large where the streets are fixed or a park takes the front of a block, as the table shows. Sharing that land across a whole block by one rear line comes next.
+- Lots can be very large where the streets are fixed or a park takes the front of a block, as the table shows. Splitting wide lots comes next.
+- Placing rows and lanes to reach the land, and the one comparison, brought nine of the 27 sites nearer the sizes wanted and left 17 as they were. One came out worse (a park and a parcel, one street at a slope, a lane): the better start led to a worse end, since lots are opened one at a time and never taken back.
+- On the bent block with a park the new lane gives a largest lot of 1,276 m² against 1,850, but three lots no house fits against one, so it is not used.
+- Nine lots over the 27 sites hold no house plan loaded, five of them on one block.
+- Moving a block's edge by 1 cm can still change how a row is cut, though not where the lane stands.
 - A lot between a park and the street can be too shallow for any house plan loaded. It passes the by-law and is marked.
 - The streets are not re-spaced before land is joined to a pond or a school.
-- It takes from under a second to about three minutes a site.
+- It takes from under a second to about seven minutes a site, roughly twice as long as before the change of 31 December (four sites at a time on a four-core machine).
 - A piece under 0.5 m² can stay between two outlines that were rounded apart. The largest seen is 0.1 m².
 
 ## 27. Decisions of 31 December 2026: all land used, and a search that can say how good a plan is

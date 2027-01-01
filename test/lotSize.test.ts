@@ -14,9 +14,9 @@ describe('two rows sharing the depth between their streets', () => {
   it('takes any depth where nobody fixed one', () => { expect(shareDepth(136, [house, house])!.depths.map((d) => Math.round(d * 1e6) / 1e6)).toEqual([68, 68]); });
   it('says no where a house no longer fits', () => { expect(shareDepth(50, [house, house])).toBeNull(); });
   it('holds a row at its least depth', () => { const s = shareDepth(48, [{ least: 23, preferred: 24 }, { least: 20, preferred: 32 }])!; expect(s.depths[0]).toBeCloseTo(23, 9); expect(s.depths[1]).toBeCloseTo(25, 9); });
-  it('is never beaten by another position of the line', () => {
+  it('is never beaten by another position of the line', async () => {
     const row = fc.record({ least: fc.double({ min: 15, max: 25, noNaN: true }), extra: fc.double({ min: 0, max: 15, noNaN: true }), top: fc.option(fc.double({ min: 0, max: 20, noNaN: true })) }).map(({ least, extra, top }): DepthRecord => ({ least, preferred: least + extra, ...(top === null ? {} : { most: least + extra + top }) }));
-    fc.assert(fc.property(row, row, fc.double({ min: 40, max: 150, noNaN: true }), (a, b, total) => {
+    await fc.assert(fc.property(row, row, fc.double({ min: 40, max: 150, noNaN: true }), (a, b, total) => {
       const s = shareDepth(total, [a, b]); if (!s) { expect(a.least + b.least).toBeGreaterThan(total); return; }
       expect(s.depths[0]! + s.depths[1]! + s.over).toBeCloseTo(total, 6); if (s.over > 1e-9) return;
       for (let x = a.least; x <= Math.min(a.most ?? Infinity, total - b.least); x += 0.25) if (total - x <= (b.most ?? Infinity)) expect(cost(s.depths, [a, b])).toBeLessThanOrEqual(cost([x, total - x], [a, b]) + 1e-6);
