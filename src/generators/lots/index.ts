@@ -3521,9 +3521,13 @@ function buildLot(
       exteriorSide: () => { const f = flankSetback(); return f ? f.value : sideSet; },
     };
     const out: LotLine[] = [];
-    for (const { a, b, role: auto, open } of lotLineRoles(ring, { front, sides, dir, corner, openStart: sl.openStart, openEnd: sl.openEnd, startSide, row: opts.row })) {
-      const m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
-      const o = overrides.find((x) => Math.hypot(x.at.x - m.x, x.at.y - m.y) <= OVERRIDE_MATCH);
+    const read = lotLineRoles(ring, { front, sides, dir, corner, openStart: sl.openStart, openEnd: sl.openEnd, startSide, row: opts.row }).map((l) => {
+      const m = pt((l.a.x + l.b.x) / 2, (l.a.y + l.b.y) / 2); return { ...l, m, o: overrides.find((x) => Math.hypot(x.at.x - m.x, x.at.y - m.y) <= OVERRIDE_MATCH) };
+    });
+    // A role that is not the person's own, which carry the land they were set for, never takes a lot's last rear lot line: the lot keeps its rear yard (SPEC 26.20).
+    const lost = read.some((l) => l.role === 'rear') && !read.some((l) => (l.o?.role ?? l.role) === 'rear');
+    for (const { a, b, m, role: auto, open, o: set } of read) {
+      const o = lost && set && !set.parcel ? undefined : set;
       const role = o?.role ?? auto;
       // Building depth is measured from the street the lot fronts, so the house on a through lot stands there and not at the far street.
       if (role === 'front') frontEdges.push([a, b]);
