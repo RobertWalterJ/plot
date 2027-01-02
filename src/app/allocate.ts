@@ -9,7 +9,7 @@ import { ahead, ccw, combine, crossings, cutAlong, refused, sharedLength, shared
 import { undecided, type HandLots } from '../generators/lots/hand.ts';
 import { DEFAULTS, fixedDepth, GROWTH, reaches } from './defaults.ts';
 import { widest } from '../geometry/width.ts';
-import type { Lot } from '../generators/lots/index.ts';
+import { LotCache, type Lot } from '../generators/lots/index.ts';
 import { cellsOfPlan } from './lotEdits.ts';
 import { finishedPlan } from './heldDesigns.ts';
 import { computeFabric, layoutRequest, type FabricResult, type PlacedLot } from './subdivide.ts';
@@ -52,10 +52,12 @@ const empty = (f: Pick<FabricResult, 'lots'>) => f.lots.filter(noHouse).length;
 interface Part { r: Pt[]; /** The piece of the plan it was cut from. */ from: number }
 export interface Allocated { plan: Plan; was: { land: number; failing: number }; now: { land: number; failing: number; noStreet: number }; /** Lots that took land. */ lots: number; largest: number; /** Kept blocks with no way to a street. */ landlocked?: string[]; /** What each kept block took: its area as drawn, the land it took (m2), that as a share of it, and whether it is within what it may grow. */ joined?: { id: string; use: string; area: number; took: number; share: number; within: boolean; /** Of what it took, its way to its street (m2). */ way?: number }[] }
 
+/** The lanes and walkways of trial plans already worked out. A trial moves lots and rarely what these are read from, and working them out again was most of the time on a block with a lane. */
+const worked = new LotCache(200);
 /** The plan with a set of hand-shaped lots over it, measured by the rules without dividing anything again. */
 function over(p: Plan, hand: HandLots): FabricResult {
   const { designs: _, ...q } = layoutRequest({ ...p.doc, handLots: hand }).request, { lots, remnants, lanes, walkways, openSpace } = p.fabric;
-  return computeFabric({ ...q, as: { lots, remnants, lanes, walkways, openSpace, hand: true as const } });
+  return computeFabric({ ...q, as: { lots, remnants, lanes, walkways, openSpace, hand: true as const } }, worked);
 }
 
 export { GROWTH };

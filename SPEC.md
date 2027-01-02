@@ -2670,6 +2670,8 @@ They are in the one reading of a plan (26.16, `form`) and on the Results panel. 
 
 **A lot keeps its rear yard** (2027-01-02). Plot writes down what each line of a lot is when the allocation step cuts it. Those notes stayed on when the lot was cut again, and could turn its only rear lot line into a side line, so a lot with its back to a neighbour passed with a side yard there. A note that Plot wrote no longer takes the last rear lot line of a lot. What the person sets by hand still does. Test: `rear-yard`.
 
+**Lanes are worked out once** (2027-01-02). The trials of one allocation keep the lanes and walkways already worked out, by everything they were given. It changes no plan. Test: `lanes-once`.
+
 ## 27. Decisions of 31 December 2026: all land used, and a search that can say how good a plan is
 
 These are the maintainer's decisions. Where an earlier passage says otherwise, this section governs, and the passage says so. Everything not named here stands. The table at the end says what is built.
