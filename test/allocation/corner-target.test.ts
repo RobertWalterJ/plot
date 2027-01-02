@@ -1,6 +1,6 @@
 /**
  * A block the same both ways ought to be cut the same both ways, and a corner lot measured by the yard on its side street. Neither
- * holds today. Known faults, held back with their correction until the shape of a lot counts in the score (SPEC 26.20). Invented land.
+ * holds today. Known faults of an ordinary layout, corrected only in the second beginning of the allocation step (SPEC 26.20, `shape-counts`). Invented land.
  */
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';

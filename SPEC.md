@@ -2646,27 +2646,38 @@ A plan is taken only if it comes out the same when laid out from its saved form.
 - A piece under 0.5 m² can stay between two outlines that were rounded apart. The largest seen is 0.1 m².
 
 ### 26.20 The shape of a lot and the use of a lane
-Two measures of a finished plan, built 2027-01-01. **They are reported and choose nothing.** The shape of a lot is to count as much as its size (27.I), which is not built; how much the use of a lane counts is open (27.G).
+Two measures of a finished plan, built 2027-01-01. **The shape of a lot counts as much as its size** where the land is shared out (2027-01-02, below). The use of a lane is reported and chooses nothing: how much it counts is open (27.G).
 
 - **How plain a lot is:** its area over the area of the smallest rectangle round it, at any angle. A plain rectangle is 100%, a triangle 50%. The land of that rectangle the lot does not fill is given in square metres.
 - **What a lane is used for:** the length of its two sides beside lots with their garage on it, beside lots that could do without it, beside development blocks, and beside nothing. Its ends on a street are left out.
 
 They are in the one reading of a plan (26.16, `form`) and on the Results panel. `src/generators/lots/lotForm.ts`. A low figure is a question and not a fault: a lot on a turning circle is a pie for a good reason, and a test site with four of them has 34 lots of its 78 under three quarters.
 
-**The faults behind uneven plans.** Each is recorded by a test that fails today and is turned round when it is corrected.
+**How shape counts** (2027-01-02, `allocateAll`).
+- A square metre a lot is short of a plain rectangle by costs as much as a square metre of it over or under the size wanted. The land of a lot past six times its width counts with it. A pie lot on a turning circle or the outside of a bend is left out.
+- The allocation step takes two beginnings to their ends and keeps the better. One is the plan as laid out, shared out by size and then carried on with shape counted. The other is laid out with shape counted from the first cut and street corners drawn even (`Doc.shapeFirst`, saved only where that one wins).
+- The second is tried only where the plan has something to put right: land left, a lot that fails, a lot far over the size its kind wants, or a pointed lot.
+- Where a semi or a townhouse lot is far over the size it wants, a single is tried in its place.
+- An ordinary layout is the same as before, lot for lot.
+
+On the 27 test sites 26 finished plans are better, one that was already sound is unchanged, and none is worse. Six of them use the second beginning. Tests: `shape-counts`, `corners-drawn-even`.
+
+**What is left.** Pairs of pointed lots remain at a street corner on three of the sites. The largest lot grew on three, and the land in overlong lots grew on four. Most blocks that are the same both ways are still cut two ways, since the first beginning keeps the uneven corner. The step takes about 1.7 times as long.
+
+**The faults behind uneven plans.** Each was recorded by a test that failed, turned round when the fault was corrected.
 
 | Fault | Test | State |
 |---|---|---|
-| A street corner is rounded from one end, with a short step left at the other, so its middle is to one side. A block the same both ways is cut two ways, and 1 mm can move a side line 0.3 m | `even-corners`, `corner-target` | Correction written and held back, see below |
-| The short chords of a corner past its middle read as a second street front, so a corner lot's target counts its front yard as its side yard | `corner-target` | Held back with it |
-| The score reads the area of a lot and not its shape | `lane-faults` | Waits for the weights |
+| A street corner is rounded from one end, with a short step left at the other, so its middle is to one side. A block the same both ways is cut two ways, and 1 mm can move a side line 0.3 m | `even-corners`, `corner-target` | Corrected in the second beginning only. An ordinary layout keeps the uneven corner, see below |
+| The short chords of a corner past its middle read as a second street front, so a corner lot's target counts its front yard as its side yard | `corner-target` | Corrected with it, in the second beginning only |
+| The score reads the area of a lot and not its shape | `lane-faults` | Corrected 2027-01-02 |
 | Kinds of home are shared out before the shape of the lots is known, and the search for a division stops early | `lane-faults` | Open |
 | A row exactly as deep as the least a lane lot needs is read 1 mm short | `lane-faults` | Open |
-| A lot far over the size its kind wants is not offered as another kind unless it breaks a rule. The score already counts an oversized semi as worse than a single of the same size, and nothing tries the change | none yet | Open, with the step above for kinds of home |
+| A lot far over the size its kind wants is not offered as another kind unless it breaks a rule. The score already counts an oversized semi as worse than a single of the same size | `shape-counts` | In part 2027-01-02: a single is tried in the allocation step. Homes along a whole row are not chosen again |
 
-**Why even corners are held back.** With a corner drawn evenly and its lot measured rightly, a block the same both ways is cut the same both ways and 10 mm moves no side line more than 11 mm. But the line from the middle of an even corner is then an exact diagonal, and the cutter takes it: two triangles at a street corner in place of a plain corner lot. The uneven corner kept most of these out by accident. Over the 27 test sites the lots filling less than three quarters of their rectangle went from 164 to 184. One site was left with 127 m² that belongs to nothing and a lot no house fits, and another with a lot no house fits. No site has either today.
+**Why even corners are not used by themselves.** With a corner drawn evenly and its lot measured rightly, a block the same both ways is cut the same both ways and 10 mm moves no side line more than 11 mm. But the line from the middle of an even corner is then an exact diagonal, and the cutter takes it: two triangles at a street corner in place of a plain corner lot. The uneven corner kept most of these out by accident. Over the 27 test sites the lots filling less than three quarters of their rectangle went from 164 to 184. One site was left with 127 m² that belongs to nothing and a lot no house fits, and another with a lot no house fits. No site has either today.
 
-**Counting shape in the allocation step is not enough by itself.** Tried at one and at four times the weight of size on four sites, it removed the wedges on one and some of them on another, and left the other two as they were. The corner is divided in the first layout, before that score is read. So shape has to count where a block is first divided as well, and even corners go in with that and not before it.
+**Why shape counts from the first cut as well.** Counted in the allocation step alone, tried at one and at four times the weight of size on four sites, it removed the wedges on one and some of them on another, and left the other two as they were. The corner is divided in the first layout, before that score is read. So shape counts where a block is first divided as well, and even corners go in with that.
 
 **A lot keeps its rear yard** (2027-01-02). Plot writes down what each line of a lot is when the allocation step cuts it. Those notes stayed on when the lot was cut again, and could turn its only rear lot line into a side line, so a lot with its back to a neighbour passed with a side yard there. A note that Plot wrote no longer takes the last rear lot line of a lot. What the person sets by hand still does. Test: `rear-yard`.
 
@@ -2736,7 +2747,8 @@ Only these are open. A question not listed here is answered in 27.I or in the se
 | B2 | In part, on request. The lane is moved first. Streets are not re-spaced. A pond or school can take up to 10%, before every arrangement of the lots has been tried |
 | B3 | In part. Blocks asked for are placed first; nothing trades them against yield |
 | C1, C2 | Free and fixed only. Moving streets first is offered on request (26.10, 26.18) |
-| D, E, F | Not built, but for what 26.8, 26.18 and the cluster style already do |
+| E1 | In part. In the allocation step the shape of a lot counts as much as its size (2027-01-02, 26.20). The use of a lane is reported only |
+| D, the rest of E, F | Not built, but for what 26.8, 26.18 and the cluster style already do |
 
 ### 27.I Settled: do not ask again
 The maintainer has answered these. Read this list before asking a question. If something seems to conflict with an answer here, say what conflicts and go by the answer.

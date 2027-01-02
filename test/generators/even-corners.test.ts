@@ -1,7 +1,7 @@
 /**
  * A rounded street corner ought to be drawn about its own middle, so that a block the same both ways is cut the same both ways. It is
- * not today: the rounding starts at one end and leaves a short step at the other. A known fault, held back with its correction until the
- * shape of a lot counts in the score (SPEC 26.20). Invented streets.
+ * not today: the rounding starts at one end and leaves a short step at the other. A known fault of an ordinary layout. It is
+ * corrected only in the second beginning of the allocation step (SPEC 26.20, `corners-drawn-even`). Invented streets.
  */
 import { describe, expect, it } from 'vitest';
 import * as fc from 'fast-check';

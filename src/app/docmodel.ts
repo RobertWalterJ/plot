@@ -230,6 +230,10 @@ export interface Doc {
   depthFixed?: boolean;
   /** Rows and rear lanes reach all of the land (`reaches`). Absent, the layout is as it always was. */
   allLand?: boolean;
+  /** The shape of a lot counted as much as its size when the blocks were first divided, where that came to the better plan (`allocateAll`). Absent, the layout is as it always was. */
+  shapeFirst?: boolean;
+  /** Lots are measured and shared out by size alone. Only while `allocateAll` works: never saved. */
+  bySize?: boolean;
   /** Saved by the step that shares out the land: the plan was laid out with every block held to the one tolerance (SPEC 27.B2a). */
   oneTolerance?: boolean;
   relief: ReliefSettings;
@@ -436,6 +440,8 @@ export function migrateDoc(raw: Partial<Doc> | null | undefined): Doc {
     : makeRoot(merged.boundary, merged.mode);
   if (r.oneTolerance === true) merged.oneTolerance = true; else delete merged.oneTolerance;
   if (r.allLand === true) merged.allLand = true; else delete merged.allLand;
+  delete merged.bySize;
+  if (r.shapeFirst === true) merged.shapeFirst = true; else delete merged.shapeFirst;
   merged.maxLotDepth = r.maxLotDepth === null ? null : typeof r.maxLotDepth === 'number' && r.maxLotDepth > 0 ? r.maxLotDepth : base.maxLotDepth;
   if (typeof r.depthFixed === 'boolean' && merged.maxLotDepth !== null) merged.depthFixed = r.depthFixed; else delete merged.depthFixed;
   merged.relief = r.relief && r.relief.default ? { default: r.relief.default, byRule: r.relief.byRule ?? {} } : base.relief;

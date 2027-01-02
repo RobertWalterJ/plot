@@ -3,7 +3,7 @@
  * right-of-way where streets meet. Pure geometry; every radius is an input
  * that the road generator reads from a ruleset.
  */
-import { difference, intersection, offset, offsetRound, polygonArea, pt, type Polygon, type Pt } from '../../geometry/index.ts';
+import { difference, intersection, offset, offsetRound, polygonArea, pt, signedArea, totalArea, type Polygon, type Pt } from '../../geometry/index.ts';
 
 /** A circle as a polygon whose chords stay within `sagitta` of the true circle. */
 export function circlePolygon(centre: Pt, radius: number, sagitta = 0.02): Polygon {
@@ -61,7 +61,7 @@ const HAIR = 1e-3;
  * are then recomputed from it, blocks and right-of-way still tile the site.
  * `steady`: a corner tied to the site's own by a hair is still a corner (SPEC 26.17).
  */
-export function cornerPieces(site: Polygon, row: readonly Polygon[], at: readonly Pt[], radius: number, reach: number, steady = false): Polygon[] {
+export function cornerPieces(site: Polygon, row: readonly Polygon[], at: readonly Pt[], radius: number, reach: number, steady = false, /** Each corner drawn about its own middle. */ even = false): Polygon[] {
   if (!(radius > 0) || !at.length) return [];
   const raw = difference([site], row);
   const opened = intersection(offsetRound(offsetRound(raw, -radius), radius), raw);
@@ -74,12 +74,46 @@ export function cornerPieces(site: Polygon, row: readonly Polygon[], at: readonl
   // Along an edge of the site that is not square, rounding can leave a hair that ties a street's corner to the site's own. They
   // are taken apart, each with the whole of its tip, so that the street keeps its corner.
   const tip = 2 * Math.sqrt(2 * radius * HAIR), apart = (p: Polygon) => offset([p], -HAIR).flatMap((c) => intersection([p], offset([c], tip)));
+  const nearJunction = (p: Polygon) => p.outer.some((v) => at.some((j) => Math.hypot(v.x - j.x, v.y - j.y) <= reach));
   return removed.flatMap((p) => (steady && own(p) ? apart(p) : [p])).filter((p) => {
     if (polygonArea(p) > cap || polygonArea(p) < least) return false;
-    const nearJunction = p.outer.some((v) => at.some((j) => Math.hypot(v.x - j.x, v.y - j.y) <= reach));
-    if (!nearJunction) return false;
-    return !own(p);
-  });
+    return nearJunction(p) && !own(p);
+  }).flatMap((p) => (even ? evenCorners(p, raw, radius) : [p])).filter((p) => polygonArea(p) >= least && nearJunction(p));
+}
+
+/** How far the chords of a corner may lie inside its arc (m): the drawing tolerance `offsetRound` rounds with. */
+const SAG = 0.01;
+
+/**
+ * Rounded corners drawn about their own middles, each in an even number of equal steps. Rounding by offset goes round a corner
+ * from one end and leaves a short step at the other, so the middle of the corner, where the two street lines part, sat to one
+ * side: a block the same both ways was cut two ways, and a millimetre could change which (SPEC 26.20). Along a street that is not
+ * square to the axes a hair can tie two corners into one piece; they are drawn apart. A corner whose street lines are not straight
+ * for the length of its rounding is left as it is.
+ */
+function evenCorners(piece: Polygon, raw: readonly Polygon[], radius: number): Polygon[] {
+  const made: Polygon[] = [];
+  for (const { outer: r } of raw) for (let i = 0; i < r.length; i++) {
+    const c = r[i]!; if (!piece.outer.some((v) => Math.hypot(v.x - c.x, v.y - c.y) < 1e-4)) continue;
+    const m = evenCorner(r, i, radius); if (m && totalArea(difference([m], [piece])) <= SAG * radius * Math.PI) made.push(m);
+  }
+  return made.length ? [...made, ...difference([piece], offset(made, 2 * SAG))] : [piece];
+}
+/** The corner of a ring at one vertex, rounded. Null where the street lines turn too little there or are too short for it. */
+function evenCorner(r: readonly Pt[], i: number, radius: number): Polygon | null {
+  const c = r[i]!, n = r.length;
+  /** The way along a street line from the corner, and how far it runs straight. */
+  const leg = (step: 1 | -1) => {
+    const at = (k: number) => r[(i + step * k + n) % n]!, l = Math.hypot(at(1).x - c.x, at(1).y - c.y), u = { x: (at(1).x - c.x) / l, y: (at(1).y - c.y) / l }; let long = l;
+    for (let k = 2; k < n - 1; k++) { const x = at(k).x - c.x, y = at(k).y - c.y, on = x * u.x + y * u.y; if (Math.abs(x * u.y - y * u.x) > 1e-5 || on <= long) break; long = on; }
+    return { u, long };
+  };
+  const a = leg(-1), b = leg(1), inside = Math.acos(Math.max(-1, Math.min(1, a.u.x * b.u.x + a.u.y * b.u.y))), turn = Math.PI - inside, t = radius / Math.tan(inside / 2);
+  if (turn < (CORNER_ROUND * Math.PI) / 180 || t > a.long || t > b.long) return null;
+  const mid = Math.hypot(a.u.x + b.u.x, a.u.y + b.u.y), d = radius / Math.sin(inside / 2), o = pt(c.x + ((a.u.x + b.u.x) / mid) * d, c.y + ((a.u.y + b.u.y) / mid) * d);
+  const half = Math.max(1, Math.ceil(turn / (4 * Math.acos(1 - Math.min(SAG / radius, 1))))), from = Math.atan2(c.y - o.y, c.x - o.x), way = Math.sign(a.u.x * b.u.y - a.u.y * b.u.x);
+  const arc = Array.from({ length: 2 * half + 1 }, (_, k) => { const w = from + (way * turn * (k - half)) / (2 * half); return pt(o.x + radius * Math.cos(w), o.y + radius * Math.sin(w)); });
+  const ring = [c, ...arc]; return { outer: signedArea(ring) < 0 ? ring.reverse() : ring, holes: [] };
 }
 
 /** A street line turns at a corner where it turns by at least this much (degrees); less is a bend. */

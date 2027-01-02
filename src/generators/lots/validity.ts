@@ -73,9 +73,14 @@ export interface ValidityParams {
   throughShare: number;
   /** A point at least this far inside every lot carries its label (m). */
   labelInset: number;
+  /** What that distance may be missed by: rounding, not a smaller lot (m). */
+  labelRounding: number;
   /** Least angle (degrees) between a corner lot's two longest street frontages. */
   cornerFrontAngleDeg: number;
 }
+
+/** Corners of lots are kept to a millionth of a metre, so a lot exactly twice the label's distance wide, as a 6 m townhouse lot is, could miss it by that and be widened by a metre where the one beside it was not (SPEC 26.20). Rounding, not a smaller lot. */
+export const LABEL_ROUNDING = 1e-5;
 
 export const DEFAULT_VALIDITY_PARAMS: ValidityParams = {
   accessWidth: designDefault('design.gate.accessWidth'), jagTolerance: designDefault('design.gate.jagTolerance'),
@@ -89,7 +94,7 @@ export const DEFAULT_VALIDITY_PARAMS: ValidityParams = {
   minEdge: designDefault('design.gate.minEdge'),
   sideSkewDeg: designDefault('design.lot.sideSkew'), neighbourArea: designDefault('design.lot.neighbourArea'),
   rearNeighbours: designDefault('design.lot.rearNeighbours'), throughShare: designDefault('design.lot.throughShare'),
-  labelInset: designDefault('design.lot.labelInset'), cornerFrontAngleDeg: designDefault('design.lot.cornerFrontAngle'),
+  labelInset: designDefault('design.lot.labelInset'), labelRounding: 0, cornerFrontAngleDeg: designDefault('design.lot.cornerFrontAngle'),
 };
 
 /** Where the gate's thresholds come from: rulesets/plot-design-defaults/lot-layout.json (OPEN_QUESTIONS Y15, Y18). */
@@ -475,7 +480,7 @@ export function lotFormFaults(l: GateLot, row: readonly Polygon[], params: Parti
   const p = { ...DEFAULT_VALIDITY_PARAMS, ...params };
   const out: { kind: 'no-envelope' | 'sharp-angle' | 'hull' | 'topology' | 'no-label'; detail: string }[] = [];
   const req = l.requirements?.frontage?.value ?? 0;
-  if (part !== 'cheap' && !offset([l.polygon], -p.labelInset).some((q) => polygonArea(q) > 1e-6)) out.push({ kind: 'no-label', detail: `no point ${p.labelInset} m inside it for a label` });
+  if (part !== 'cheap' && !offset([l.polygon], p.labelRounding - p.labelInset).some((q) => polygonArea(q) > 1e-6)) out.push({ kind: 'no-label', detail: `no point ${p.labelInset} m inside it for a label` });
   const idx = edgeIndex(row);
   const raw = l.polygon.outer;
   const r = hairless(raw, p.jagTolerance);

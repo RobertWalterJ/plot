@@ -5,7 +5,7 @@
  *
  * Pure functions, metres.
  */
-import { pointInPolygon, polygonArea, pt, type Polygon, type Pt } from '../../geometry/index.ts';
+import { pointInPolygon, polygonArea, pt, signedArea, type Polygon, type Pt } from '../../geometry/index.ts';
 import { convexHull } from './cells.ts';
 
 export interface LotForm { id: string; /** The part of the smallest rectangle around the lot that the lot fills: 1 for a plain rectangle, a half for a triangle. */ plain: number; /** The land of that rectangle the lot does not fill (m2). */ short: number }
@@ -23,6 +23,18 @@ export function rectangleAround(ring: readonly Pt[]): number {
 export function lotForm(l: { id: string; polygon: Polygon }): LotForm {
   const around = rectangleAround(l.polygon.outer), area = polygonArea(l.polygon);
   return { id: l.id, plain: around > 0 ? Math.min(1, area / around) : 0, short: Math.max(0, around - area) };
+}
+
+/** A front line that bends into the lot by this much (degrees) is on a turning circle or the outside of a bend, where a lot is wider at the back for a good reason: a design setting. */
+const PIE = 15;
+/** The land the lot is short of a plain rectangle by, where that could be otherwise (m2): none for a pie on a turning circle or round a bend. */
+export function wedgeOf(l: { id: string; polygon: Polygon; lines: readonly { a: Pt; b: Pt; role: string }[] }): number {
+  const way = signedArea(l.polygon.outer) < 0 ? -1 : 1, front = l.lines.filter((x) => x.role === 'front'); let into = 0;
+  for (const x of front) for (const y of front) {
+    if (Math.hypot(x.b.x - y.a.x, x.b.y - y.a.y) > 1e-6) continue;
+    const ux = x.b.x - x.a.x, uy = x.b.y - x.a.y, vx = y.b.x - y.a.x, vy = y.b.y - y.a.y; into -= (way * Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy) * 180) / Math.PI;
+  }
+  return into > PIE ? 0 : lotForm(l).short;
 }
 
 /** What lies beside a lane, for a metre of either side of it. */

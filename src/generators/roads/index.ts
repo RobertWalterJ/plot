@@ -95,6 +95,8 @@ export interface RoadInput {
   streetLineCorner?: number;
   /** Street corners are read so that a hair's difference in the land does not lose one (SPEC 26.17). */
   steady?: boolean;
+  /** Street corners are drawn about their own middle (SPEC 26.20): one of the two starts of `allocateAll`. */
+  evenCorners?: boolean;
   /**
    * Land that leaves the blocks (SPEC 21.13): conveyed widenings, reserves and daylight triangles, limit-line areas
    * and rights-of-way kept as through-ways. Survey facts, not standards. Reported back as `excluded`.
@@ -384,7 +386,7 @@ export function generateRoads(input: RoadInput): RoadResult {
     const want = (at: Pt, a: string, b: string) => { const leg = resolveIfApplicable(rules, 'road.sightTriangle.leg', { roadClass: a, other: b }, opts)?.value; if (leg) legs.set(leg, [...(legs.get(leg) ?? []), at]); };
     for (const j of junctions) want(j.at, classOf.get(j.ids[0]!) ?? '', classOf.get(j.ids[1] ?? j.ids[0]!) ?? '');
     for (const at of entries) if (!junctions.some((j) => Math.hypot(j.at.x - at.x, j.at.y - at.y) < 1e-6)) { const r = roads.find((x) => [x.centreline[0]!, x.centreline[x.centreline.length - 1]!].some((q) => Math.hypot(q.x - at.x, q.y - at.y) < snap)); if (r) want(at, r.roadClass, r.roadClass); }
-    for (const at of elbows) if (input.streetLineCorner) { const reach = widest + 2 * input.streetLineCorner; rounded(cornerPieces(site, rowUnion, [at], input.streetLineCorner, reach, input.steady).filter((q) => !junctions.some((j) => q.outer.some((v) => Math.hypot(v.x - j.at.x, v.y - j.at.y) < widest)))); }
+    for (const at of elbows) if (input.streetLineCorner) { const reach = widest + 2 * input.streetLineCorner; rounded(cornerPieces(site, rowUnion, [at], input.streetLineCorner, reach, input.steady, input.evenCorners).filter((q) => !junctions.some((j) => q.outer.some((v) => Math.hypot(v.x - j.at.x, v.y - j.at.y) < widest)))); }
     for (const [leg, at] of legs) rounded(sightTriangles(site, rowUnion, at, leg, widest + 2 * leg));
     cornerRadius = legs.size ? Math.max(...legs.keys()) : null;
   } else if (has('road.curbReturn.radius.min')) {
@@ -394,17 +396,17 @@ export function generateRoads(input: RoadInput): RoadResult {
     const vMin = check(minReq, cornerRadius, 'junctions'); if (vMin) violations.push(vMin);
     const vMax = maxReq ? check(maxReq, cornerRadius, 'junctions') : null; if (vMax) violations.push(vMax);
     const widest = Math.max(0, ...roads.map((r) => r.width));
-    rounded(cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries, ...elbows], cornerRadius, widest + 2 * cornerRadius, input.steady));
+    rounded(cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries, ...elbows], cornerRadius, widest + 2 * cornerRadius, input.steady, input.evenCorners));
   } else if (input.streetLineCorner) {
     cornerRadius = input.streetLineCorner;
-    rounded(cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries, ...elbows], cornerRadius, Math.max(0, ...roads.map((r) => r.width)) + 2 * cornerRadius, input.steady));
+    rounded(cornerPieces(site, rowUnion, [...junctions.map((j) => j.at), ...entries, ...elbows], cornerRadius, Math.max(0, ...roads.map((r) => r.width)) + 2 * cornerRadius, input.steady, input.evenCorners));
   }
   // Where the street line widens into a turning circle: an arc touching both (so a corner that does not reach the circle is not one of these), of the ruleset's radius (Toronto DIPS-5), or the corner radius where it gives none.
   const shoulder = has('road.culdesac.transition.radius.streetline') ? resolve(rules, 'road.culdesac.transition.radius.streetline', {}, opts).value : cornerRadius;
   if (shoulder && bulbs.length) {
     const wide = Math.max(...bulbs.map((b) => b.streetLineRadius)), centres = bulbs.map((b) => b.centre), sight = has('road.sightTriangle.leg');
     // An arc piece can run on along the street line as a hair, as far as the next corner. Corners cut as sight triangles must stay straight, so there only the part near its circle is taken.
-    const arcs = cornerPieces(site, rowUnion, centres, shoulder, sight ? wide + TOUCHES : wide + 2 * shoulder, input.steady);
+    const arcs = cornerPieces(site, rowUnion, centres, shoulder, sight ? wide + TOUCHES : wide + 2 * shoulder, input.steady, input.evenCorners);
     if (arcs.length) rounded(sight ? intersection(arcs, union(centres.map((c, i) => circlePolygon(c, bulbs[i]!.streetLineRadius + 2 * shoulder)))) : arcs);
   }
   // Open the blocks (shrink, then grow back) so slivers narrower than the

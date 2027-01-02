@@ -31,13 +31,15 @@ export function shareDepth(total: number, rows: readonly DepthRecord[]): Shared 
   return { depths: at(sb - sa < 1e-12 ? b : a + ((b - a) * (total - sa)) / (sb - sa)), over: 0 };
 }
 
-export interface Sized { area: number; /** What a lot of its kind wants to be (m2). */ wanted: number; /** Its land that lies behind a neighbour and not behind its own street front (m2): the arm of an L. */ aside?: number }
+export interface Sized { area: number; /** What a lot of its kind wants to be (m2). */ wanted: number; /** Its land that lies behind a neighbour and not behind its own street front (m2): the arm of an L. */ aside?: number; /** The land it is short of a plain rectangle by (m2), but for a pie on a turning circle. */ wedge?: number }
 /** How far one lot is from the size it wants (m2): the square of its share over or under, times that size. */
 export const sizeCost = (l: Sized): number => ((l.area - l.wanted) ** 2) / l.wanted;
 export interface Spread { cost: number; /** The largest share over or under among the lots. */ worst: number }
 /** Land behind a neighbour counts one for one with the size cost: a plain deeper yard is preferred to an L (SPEC 27.A3). A design setting. */
 const ASIDE = 1;
-export const spreadOf = (lots: readonly Sized[]): Spread => ({ cost: lots.reduce((n, l) => n + sizeCost(l) + ASIDE * (l.aside ?? 0), 0), worst: Math.max(0, ...lots.map((l) => Math.abs(l.area / l.wanted - 1))) });
+/** The land a lot is short of a plain rectangle by counts as much as its size does (SPEC 27.I). */
+const SHAPE = 1;
+export const spreadOf = (lots: readonly Sized[]): Spread => ({ cost: lots.reduce((n, l) => n + sizeCost(l) + ASIDE * (l.aside ?? 0) + SHAPE * (l.wedge ?? 0), 0), worst: Math.max(0, ...lots.map((l) => Math.abs(l.area / l.wanted - 1))) });
 
 /** Differences under this (m2 of cost) are rounding between outlines. */
 const SAME = 0.5;

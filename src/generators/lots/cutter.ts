@@ -72,6 +72,8 @@ export interface StripSettings extends CellSettings {
   minFrontage: number;
   /** Shallowest strip that can hold a legal lot (m): front and rear setbacks plus the least building depth. */
   minDepth: number;
+  /** The rounding of a street corner is no bend of its street: one of the two starts of `allocateAll`, where the shape of a lot counts (SPEC 26.20). */
+  roundIsNoBend?: boolean;
   /** Farthest along a street (m) a corner square may reach: about the lot depth. */
   cornerReach: number;
   /** Shortest lot line edge off the street (m): shorter edges between strips are collapsed. */
@@ -432,10 +434,10 @@ export function blockStripsFresh(block: Polygon, row: readonly Polygon[], s: Str
     const gl = cumulative(give.front).at(-1)!;
     const station = project(give.front, T); // arc length along the giving strip's front
     const footLen = iKeeps ? station : gl - station;
-    // Only a clean street corner: the giving street straight out to the foot, which lies within the corner reach. Where
-    // the same two streets meet at the block's other corner too, the rounding of the corner itself does not count: the
-    // line between them has no other way out, and one that ran on to the street would take the giving street's whole row.
-    const twice = round && chains[i]!.start.other === j, from = twice ? footLen * CORNER_SHARE : 0;
+    // Only a clean street corner: the giving street straight out to the foot, which lies within the corner reach. The
+    // rounding of the corner itself is no bend of the street: read as one, it leaves every evenly rounded corner cut
+    // from point to point, and two pointed lots on it (SPEC 26.20).
+    const twice = round && chains[i]!.start.other === j, from = twice || s.roundIsNoBend ? footLen * CORNER_SHARE : 0;
     const near = give.front.filter((q) => { const a = project(give.front, q); return iKeeps ? a >= from && a <= station + 1e-9 : a <= gl - from && a >= station - 1e-9; });
     const ends = iKeeps ? [stationPoint(give.front, from), stationPoint(give.front, station)] : [stationPoint(give.front, station), stationPoint(give.front, gl - from)];
     const bent = near.some((q) => closestOnSegment(q, ends[0]!, ends[1]!).dist > s.straightTolerance);

@@ -83,7 +83,7 @@ export function useSubdivision() {
     }, DEFAULTS.regenerateDelayMs);
     return () => { off = true; clearTimeout(timer); };
     // The site binding is read inside the timer; its inputs are listed here.
-  }, [on, ring, streetKey, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, again, doc.survey, landKey, shapeKey, doc.lotMix.regular, doc.blockShares]);
+  }, [on, ring, streetKey, doc.zoningId, doc.accessId, doc.engineeringId, doc.settings, siteRules, doc.zones.id, rev, again, doc.survey, landKey, shapeKey, doc.lotMix.regular, doc.blockShares, doc.shapeFirst]);
 
   // Lots and parking for the blocks that have those programs.
   const jobs = useMemo<BlockJob[]>(() => {
@@ -92,7 +92,7 @@ export function useSubdivision() {
   }, [on, doc]);
 
   const jobsKey = useMemo(() => JSON.stringify(jobs.map((j) => [j.id, j.polygon, j.program, j.binding, j.mix])), [jobs]);
-  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.depthFixed, doc.oneTolerance, doc.allLand, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, round: _r, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes, doc.designs, doc.programme?.again, doc.blockShares]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.depthFixed, doc.oneTolerance, doc.allLand, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes, doc.designs, doc.programme?.again, doc.blockShares]);
+  const mixKey = useMemo(() => JSON.stringify([doc.lotMix, doc.params, doc.maxLotDepth, doc.depthFixed, doc.oneTolerance, doc.allLand, doc.shapeFirst, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned.map(({ keep: _k, mark: _m, why: _w, round: _r, ...p }) => p), doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes, doc.designs, doc.programme?.again, doc.blockShares]), [doc.lotMix, doc.params, doc.maxLotDepth, doc.depthFixed, doc.oneTolerance, doc.allLand, doc.shapeFirst, doc.principles, doc.lotLineRoles, doc.handLots, doc.acceptedLots, doc.survey, doc.edges, doc.landEdges, doc.planned, doc.brief, doc.nearbyHomes, doc.centres.plan, doc.areaMixes, doc.designs, doc.programme?.again, doc.blockShares]);
 
   useEffect(() => {
     const r = fabricRunner.current;

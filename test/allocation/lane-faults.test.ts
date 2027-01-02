@@ -31,8 +31,8 @@ describe('a block with a rear lane: known faults', () => {
   });
   // Step 4: the search for a division stops before it reaches one that works, and the repair leaves a lot across the whole block.
   it.fails('leaves no wedge where the lots south of the lane are 33 m deep', () => { for (const x of plain(rowsOf(33))) expect(x).toBeGreaterThan(WEDGE); });
-  // Step 3, once the weight of shape is set: the score reads the area of a lot and not its shape.
-  it.fails('counts a wedge as further from what is wanted than a plain lot of the same size', () => {
+  // Corrected 2027-01-02: the shape of a lot counts as much as its size.
+  it('counts a wedge as further from what is wanted than a plain lot of the same size', () => {
     const l = first.fabric.lots.find((x) => !x.corner && lotForm(x).plain > 0.99)!, r = l.polygon.outer, x = Math.min(...r.map((q) => q.x)), y = Math.min(...r.map((q) => q.y)), w = Math.max(...r.map((q) => q.x)) - x, d = Math.max(...r.map((q) => q.y)) - y;
     // Its front is its whole side on the street, so none of it lies behind a neighbour.
     const wedge = { ...l, polygon: { outer: [pt(x, y), pt(x + 2 * w, y), pt(x, y + d)], holes: [] }, lines: l.lines.map((z) => (z.role === 'front' ? { ...z, a: pt(x, y), b: pt(x + 2 * w, y) } : z)) }; expect(polygonArea(wedge.polygon)).toBeCloseTo(l.area, 0);

@@ -6,6 +6,7 @@
 import { bounds, difference, intersection, labelPoint, offset, pointInPolygon, polygonArea, totalArea, type Polygon } from '../geometry/index.ts';
 import { gapsFilled, worsened, wrongsOf, type LandPiece, type Wrongs } from '../geometry/landCheck.ts';
 import { undecided } from '../generators/lots/hand.ts';
+import type { LotCache } from '../generators/lots/index.ts';
 import { besidePairs, frontOf, layOver } from '../generators/lots/hand.ts';
 import type { KeptDesign, Laid, Missed } from './acceptedDesigns.ts';
 import { computeFabric, lotMeasure, sayUnheld, type FabricRequest, type FabricResult } from './subdivide.ts';
@@ -124,7 +125,7 @@ export function holdDesigns(q: FabricRequest, plan: FabricResult): FabricResult 
 }
 
 /** A plan worked out in one go, with the chosen layouts of its blocks on it: what a version, a comparison and an export measure is what the person sees. */
-export function finishedPlan(q: FabricRequest): FabricResult {
-  if (!q.designs?.length) return computeFabric(q);
-  const { hand: _, ...plain } = q; return holdDesigns(q, computeFabric(plain));
+export function finishedPlan(q: FabricRequest, store?: LotCache): FabricResult {
+  if (!q.designs?.length) return computeFabric(q, store);
+  const { hand: _, ...plain } = q; return holdDesigns(q, computeFabric(plain, store));
 }

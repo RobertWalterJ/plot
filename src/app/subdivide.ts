@@ -20,7 +20,7 @@ import { tookLand } from '../generators/lots/validity.ts';
 import { BAND_CELL, BEHIND_LOTS, designLotDepth, FUTURE_BLOCK, OPEN_SPACE_CANDIDATE, UNREACHED_LAND } from '../generators/lots/index.ts';
 import { convexHull } from '../generators/lots/cells.ts';
 import { blockDepthChecks } from '../generators/lots/blockDepth.ts';
-import { DEFAULT_VALIDITY_PARAMS, distToRow, lotFailsGate, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
+import { DEFAULT_VALIDITY_PARAMS, LABEL_ROUNDING, distToRow, lotFailsGate, validityFaults, type ValidityFault } from '../generators/lots/validity.ts';
 import { checkConservationAccess, checkParkAccess, type ParkParcel } from '../generators/parks/access.ts';
 import type { TrafficEstimate } from '../principles/traffic.ts';
 import { checkRiroOnly, checkTraffic, usable, type SiteAccess } from './access.ts';
@@ -100,6 +100,8 @@ export interface Binding {
 }
 
 export interface RoadsRequest {
+  /** Street corners are drawn about their own middle (Doc.shapeFirst). */
+  shapeFirst?: boolean;
   site: Polygon;
   streets: { id: string; roadClass: string; points: { x: number; y: number }[]; corner?: number; bend?: boolean; culDeSac?: boolean; futureConnection?: boolean; existingWidth?: number | null }[];
   binding: Binding;
@@ -154,7 +156,7 @@ export function computeRoads(q: RoadsRequest): RoadResult {
     exclusions: q.exclusions,
     keepOut: q.keepOut,
     ...(q.stopAt?.length ? { stopAt: { land: q.stopAt, classes: [...new Set(q.streets.map((s) => s.roadClass))].filter((c) => roadRank(c) === roadRank('local')) } } : {}),
-    ...(q.steady ? { steady: true } : {}), ...(q.regular ? { streetLineCorner: resolve(STREET_DEFAULTS, 'design.street.corner.streetline').value } : {}),
+    ...(q.steady ? { steady: true } : {}), ...(q.shapeFirst ? { evenCorners: true } : {}), ...(q.regular ? { streetLineCorner: resolve(STREET_DEFAULTS, 'design.street.corner.streetline').value } : {}),
   }, q.frame);
 }
 
@@ -225,6 +227,8 @@ export interface FabricRequest {
   exactDepth?: boolean;
   /** Rows and rear lanes reach all of the land (LotInput.reach). */
   reach?: boolean;
+  /** The shape of a lot counts as much as its size when a block is first divided (LotInput.shapeFirst). */
+  shapeFirst?: boolean;
   /** Design choices: lot depth to aim for where a typology gives none (m), and the deepest a lot may be for its frontage. */
   lotDepth?: number;
   maxDepthRatio?: number;
@@ -487,7 +491,7 @@ export function lotMeasure(q: FabricRequest, lanes: FabricResult['lanes'], walkw
   const measure = (shapes: readonly LotShape[]) => shapes.map((sh): Lot | null => {
     const b = blockOf(labelPoint(sh.polygon)), j = b && blocks[b.index - 1]!.binding; if (!j) return null;
     const rules = loadCombined(j.presetIds);
-    return measureLots({ row: q.row, typologies: inZones(rules, typologies), rules, mode: j.mode, resolveOptions: { settings: j.settings, overrides: j.overrides }, maxLotDepth: q.maxLotDepth, ...(q.exactDepth ? { exactDepth: true } : {}), ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides }, [sh])[0]!;
+    return measureLots({ row: q.row, typologies: inZones(rules, typologies), rules, mode: j.mode, resolveOptions: { settings: j.settings, overrides: j.overrides }, maxLotDepth: q.maxLotDepth, ...(q.exactDepth ? { exactDepth: true } : {}), ...(q.reach ? { reach: true } : {}), ...(q.shapeFirst ? { shapeFirst: true } : {}), lotDepth: q.lotDepth, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides }, [sh])[0]!;
   });
   return { typologies, measure, blockOf };
 }
@@ -619,7 +623,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
   // Rear lanes (SPEC 7.5) are laid through whole blocks. Walkways then cross the blocks, and the lanes come out of both.
   if (pr?.lanes && lotJobs.length) {
     const set = (j: BlockJob) => (j.area ? q.areaMixes![j.area - 1]!.lanes : undefined), want = lotJobs.filter((j) => !arranged(j) && (pr.lanes!.blocks[j.id] ?? pr.lanes!.all) && set(j) !== 'none'), whole = want.flatMap((j, i) => (set(j) === 'whole' ? [i] : []));
-    const r = once('lanes', { blocks: want.map((j) => j.polygon), ...(whole.length ? { whole } : {}), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}), ...(pr.lanes.streetsOnly ? { streetsOnly: true } : {}), ...(q.reach ? { reach: true } : {}), ...(q.exactDepth ? { deepest: q.maxLotDepth! } : {}) }, insertLanes);
+    const r = once('lanes', { blocks: want.map((j) => j.polygon), ...(whole.length ? { whole } : {}), row: q.row, width: pr.lanes.width, fixed: { land: remnants.filter((x) => x.planned || x.use === 'park').map((x) => ({ polygon: x.polygon, park: x.use === 'park' })), streetDepth: STREET_LOT * designLotDepth(q.typologies, q.lotDepth, q.maxLotDepth) }, ...(pr.outside ? { outside: pr.outside } : {}), ...(pr.lanes.streetsOnly ? { streetsOnly: true } : {}), ...(q.reach ? { reach: true } : {}), ...(q.shapeFirst ? { shapeFirst: true } : {}), ...(q.exactDepth ? { deepest: q.maxLotDepth! } : {}) }, insertLanes);
     lanes = r.lanes.map((l) => ({ ...l, zone: want[l.block]!.id }));
     const why = new Map<string, number>();
     // Scraps of land beside a fixed block are not blocks a lane could serve.
@@ -720,7 +724,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const b = jobs[0]!.binding, rules = loadCombined(b.presetIds);
     return {
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, jobs[0]!.rows ? [mainRowType(q.typologies)] : own?.typologies ?? q.typologies), mixBasis: own?.mixBasis ?? q.mixBasis, rules, mode: b.mode,
-      resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, ...(q.exactDepth ? { exactDepth: true } : {}), ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, ...(q.regular ? { regular: true } : {}), ...(q.shares ? { steady: true } : {}),
+      resolveOptions: { settings: b.settings, overrides: b.overrides }, maxLotDepth: q.maxLotDepth, ...(q.exactDepth ? { exactDepth: true } : {}), ...(q.reach ? { reach: true } : {}), ...(q.shapeFirst ? { shapeFirst: true } : {}), lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, ...(q.regular ? { regular: true } : {}), ...(q.shares ? { steady: true } : {}),
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides, cache,
       openNeighbours: remnants.filter((r) => r.kind === 'block' && r.use && OPEN_LAND.includes(r.use)).map((r) => r.polygon),
       ...(held.length ? { pinned: held } : {}),
@@ -877,7 +881,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
     const t = pr!.tod!;
     const layout = patternLayout({
       blocks: jobs.map((j) => j.polygon), row: q.row, typologies: inZones(rules, q.typologies), mixBasis: q.mixBasis, rules, mode: b.mode,
-      resolveOptions, maxLotDepth: q.maxLotDepth, ...(q.exactDepth ? { exactDepth: true } : {}), ...(q.reach ? { reach: true } : {}), lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, network,
+      resolveOptions, maxLotDepth: q.maxLotDepth, ...(q.exactDepth ? { exactDepth: true } : {}), ...(q.reach ? { reach: true } : {}), ...(q.shapeFirst ? { shapeFirst: true } : {}), lotDepth: q.lotDepth, maxDepthRatio: q.maxDepthRatio, network,
       exclusions: q.exclusions, buildingKeepClear: q.buildingKeepClear, ...(lanes.length ? { lanes } : {}), ...(walkways.length ? { walkways } : {}), lotLineOverrides: q.lotLineOverrides,
       tod: { station: pr!.station!, coreDistance: t.coreDistance, edgeDistance: t.edgeDistance, apartmentDistance: t.apartmentDistance, coreMix: t.coreMix, edgeMix: t.edgeMix },
       massing: pr!.massing,
@@ -965,7 +969,7 @@ function* layoutSteps(q: FabricRequest, cache?: LotCache, refit = false): Genera
       u = [...u].sort((x, y) => polygonArea(y) - polygonArea(x));
       if (!u.length || totalArea(u.slice(1)) > RESERVED_LOSS || u[0]!.holes.length > home.poly.holes.length) continue;
       // A lot keeps within the whole validity gate, and about its own size (a speck, not more land).
-      if (home.lot && (lotFailsGate({ ...home.lot, polygon: u[0]! }, q.row) || polygonArea(u[0]!) > home.lot.area * (1 + (DEFAULT_VALIDITY_PARAMS.neighbourArea - 1) / 2))) continue;
+      if (home.lot && (lotFailsGate({ ...home.lot, polygon: u[0]! }, q.row, q.shapeFirst ? { labelRounding: LABEL_ROUNDING } : {}) || polygonArea(u[0]!) > home.lot.area * (1 + (DEFAULT_VALIDITY_PARAMS.neighbourArea - 1) / 2))) continue;
       home.set(u[0]!);
       remnants.splice(remnants.indexOf(r), 1);
       break;
@@ -1465,7 +1469,7 @@ export function roadsAsked(doc: Doc, drawn: { boundary?: Ring; streets?: Doc['st
     minBlockArea: DEFAULTS.minBlockArea,
     exclusions: sv.exclusions,
     keepOut: noCornerLand(doc), stopAt: noStreetLand(doc),
-    regular: doc.lotMix.regular, ...(doc.blockShares ? { steady: true as const } : {}), ...(doc.frame ? { frame: doc.frame } : {}),
+    regular: doc.lotMix.regular, ...(doc.blockShares ? { steady: true as const } : {}), ...(doc.shapeFirst ? { shapeFirst: true as const } : {}), ...(doc.frame ? { frame: doc.frame } : {}),
   };
 }
 /** The blocks of a project, each with the rules and housing mix that apply to it. */
@@ -1485,7 +1489,7 @@ export function fabricAsked(doc: Doc, roads: RoadResult, blocks: readonly BlockJ
     mixBasis: doc.lotMix.mixBasis, ...(doc.blockShares ? { shares: { given: programmeAsked(doc) } } : {}),
     parkingParams: toParkingParams(doc.params),
     maxLotDepth: doc.maxLotDepth ?? undefined,
-    ...(doc.oneTolerance ? { oneTolerance: true } : {}), ...(fixedDepth(doc) !== null ? { exactDepth: true } : {}), ...(reaches(doc) ? { reach: true } : {}),
+    ...(doc.oneTolerance ? { oneTolerance: true } : {}), ...(fixedDepth(doc) !== null ? { exactDepth: true } : {}), ...(reaches(doc) ? { reach: true } : {}), ...(doc.shapeFirst ? { shapeFirst: true } : {}),
     lotDepth: DEFAULTS.lotDepth,
     maxDepthRatio: DEFAULTS.maxDepthRatio,
     regular: doc.lotMix.regular, ...(doc.frame ? { frame: doc.frame } : {}),
