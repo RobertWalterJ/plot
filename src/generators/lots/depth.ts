@@ -26,3 +26,21 @@ export function landPast(l: Of, most: number): Polygon[] {
   return near.length ? difference([l.polygon], near) : [];
 }
 export const pastArea = (l: Of, most: number): number => totalArea(landPast(l, most));
+/** The land within a depth of any street, worked out once for the streets of a layout. */
+const reached = new WeakMap<readonly Polygon[], { most: number; land: Polygon[] }>();
+function nearStreets(row: readonly Polygon[], most: number): Polygon[] {
+  const had = reached.get(row); if (had && had.most === most) return had.land;
+  const land = offsetRound([...row], most + ARC, ARC); reached.set(row, { most, land }); return land;
+}
+/** The land of a lot farther than a depth from its own front and from every street (m2). A lot wider at the back than its front line is not deeper for it. */
+export function pastStreets(l: Of, row: readonly Polygon[], most: number): number {
+  const past = landPast(l, most); return totalArea(past) > PAST ? totalArea(difference(past, nearStreets(row, most))) : 0;
+}
+const edges = new WeakMap<readonly Polygon[], [Pt, Pt][]>();
+/** Whether every corner of an outline is within a depth of one straight edge of a street. All of its land is then, so none of it can be past that depth: a quick answer for most lots, before its front is known. */
+export function besideStreet(p: Polygon, row: readonly Polygon[], most: number): boolean {
+  let all = edges.get(row); if (!all) edges.set(row, all = row.flatMap((r) => [r.outer, ...r.holes]).flatMap((ring) => ring.map((a, i): [Pt, Pt] => [a, ring[(i + 1) % ring.length]!])));
+  return all.some(([a, b]) => p.outer.every((q) => closestOnSegment(q, a, b).dist <= most));
+}
+/** Land past a fixed depth smaller than this is the error of the measure and not land (m2). */
+export const PAST = 1;

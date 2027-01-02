@@ -19,7 +19,7 @@
  * Every planning dimension comes from the ruleset or from the design defaults ruleset
  * (rulesets/plot-design-defaults/lot-layout.json). Pure function.
  */
-import { reachOf } from './depth.ts';
+import { besideStreet, PAST, pastStreets, reachOf } from './depth.ts';
 import {
   bounds, bufferLine, chordLength, closestOnSegment, despike, difference, halfPlane, signedArea, intersection, labelPoint, offset as offsetPolys, pointInPolygon, polygonArea, pt, totalArea, union,
   type Polygon, type Pt,
@@ -712,6 +712,9 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
   const minDepth = frontSet + DEFAULT_VALIDITY_PARAMS.buildDepth + rearSet;
   /** How deep a row may run here. A wanted depth, not a limit: a block whose land no row of it reaches is tried again with rows that do (`reachAll`). */
   let graceDepth = graceOf(maxDepth, targetDepth, input.exactDepth);
+  /** Whether a lot with this outline would have land past a greatest depth the person fixed (SPEC 27.A2). Such land is left, and said, never given to a lot. */
+  const pastExact = (x: Built, polygon: Polygon): boolean => !!input.exactDepth && Number.isFinite(maxDepth) && !besideStreet(polygon, input.row, maxDepth) && pastStreets({ polygon, lines: x.envelope().lines }, input.row, maxDepth) > PAST;
+  const tooDeep = (x: Built): boolean => x.lot.depth > graceDepth + 0.05 || pastExact(x, x.lot.polygon);
   const cornerExtra = cornerWidening(active, rules, opts) + designDefault('design.lot.cornerExtra');
   // None where the block has a rear lane: its garages open there, and no driveway crosses the street front.
   let driveway = designDefault('design.lot.drivewayFrontage');
@@ -1095,7 +1098,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       memos.push(c);
       const knuckle = knuckles(strip).some((c) => c > sa + 1e-6 && c < sb - 1e-6);
       if (knuckle) b.lot.knuckle = true;
-      if (b.lot.depth > graceDepth + 0.05) return null;
+      if (tooDeep(b)) return null;
       if (!corner && !knuckle && b.lot.frontage > 0 && b.lot.depth / b.lot.frontage > ratio + 1e-9 && !relief) return { at: k, by: WIDEN_STEP };
       out.push(b);
     }
@@ -1242,7 +1245,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         const lot = buildLot(poly, slot, front, ia >= 0 ? cut.sides[ia]! : null, ib < cut.sides.length ? cut.sides[ib]! : null, corner, block, rules, mode, opts, measureSetback);
         const knuckle = knuckles(strip).some((c) => c > lsa + 1e-6 && c < lsb - 1e-6);
         if (knuckle) lot.lot.knuckle = true;
-        if (lot.lot.depth > graceDepth + 0.05) return null;
+        if (tooDeep(lot)) return null;
         if (!corner && !knuckle && lot.lot.frontage > 0 && lot.lot.depth / lot.lot.frontage > ratio + 1e-9 && !relief) return null;
         if (lotFailsGate(lot.lot, input.row, {}, relief, () => lot.envelope().envelope)) return null;
         out.push(lot);
@@ -1333,7 +1336,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
    * so without this a merge could leave a spike that breaks the rule with no violation recorded.
    */
   const mergeBad = (x: Built, polygon: Polygon, envelope: Polygon | null | undefined): boolean => {
-    if (hasSpur(polygon)) return true;
+    if (hasSpur(polygon) || pastExact(x, polygon)) return true;
     if (lotFailsGate({ ...x.lot, polygon, envelope } as never, input.row, {}, relief)) return true;
     const after = minInteriorAngle(cleanRing(polygon.outer), opts.shape.minEdgeForAngle);
     if (after >= opts.shape.minAngleDeg - 1e-9) return false;
@@ -1459,7 +1462,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     // A through lot is not made here.
     if (through) return null;
     if (!relief && b.lot.violations.length) return null;
-    if (b.lot.depth > graceDepth + 0.05) return null;
+    if (tooDeep(b)) return null;
     { const lf = lotFaults({ ...b.lot, envelope: b.envelope().envelope }, input.row, {}, relief); if (lf.length) return null; }
     if (hasSpur(b.lot.polygon)) return null;
     return b;
@@ -2476,7 +2479,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       if (!before || !after) continue;
       const one = buildLot({ outer: ring, holes: poly.holes }, { t, width: cumulative(c.pts).at(-1)!, group: 0, openStart: true, openEnd: true }, c.pts, c.start.kind === 'corner' ? null : [a, before], c.end.kind === 'corner' ? null : [b, after], true, block, rules, mode, opts, measureSetback);
       const { envelope } = one.envelope();
-      if (!envelope || (!relief && one.lot.violations.length) || one.lot.depth > graceDepth + 0.05 || lotFailsGate({ ...one.lot, envelope }, input.row, {}, relief) || isBare(one)) continue;
+      if (!envelope || (!relief && one.lot.violations.length) || tooDeep(one) || lotFailsGate({ ...one.lot, envelope }, input.row, {}, relief) || isBare(one)) continue;
       return one;
     }
     return null;
@@ -2836,6 +2839,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
         if (polygonArea(r.q) >= JOIN_LOTS * medianArea(b.lot.typology)) return false;
         const u = union([b.lot.polygon], [r.q]);
         if (u.length !== 1 || u[0]!.holes.length > b.lot.polygon.holes.length) return false;
+        if (pastExact(b, u[0]!)) return false;
         // A pocket lot (OPEN_QUESTIONS Y19): it holds land no other lot can, so the neighbour area ratio does not apply.
         b.lot.polygon = u[0]!; b.lot.area = polygonArea(u[0]!); b.lot.merged = true; b.lot.pocket = true; return true;
       });
@@ -2898,7 +2902,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
       const m = measureFree(despike(u[0]!), t, block)?.b;
       if (!m || (!relief && m.lot.violations.some((v) => !SHAPE_RULE.test(v.ruleId)))) return false;
       const hard = lotFaults({ ...m.lot, envelope: m.envelope().envelope }, input.row, {}, relief).some((f) => f.kind === 'no-envelope' || f.kind === 'topology');
-      if (hard || hasStrip(m.lot.polygon)) return false;
+      if (hard || hasStrip(m.lot.polygon) || pastExact(m, m.lot.polygon)) return false;
       const group = b.lot.violations.filter((v) => v.ruleId === 'lot.group.units');
       tally(b, -1);
       b.lot = { ...b.lot, polygon: m.lot.polygon, area: m.lot.area, frontage: m.lot.frontage, depth: m.lot.depth, corner: m.lot.corner, requirements: m.lot.requirements,
@@ -2952,7 +2956,7 @@ export function* lotSteps(input: LotInput): Generator<LotStep, LotResult, void> 
     splitLarge(built[pi]!, block, (b) => !b.lot.splitRefused);
     // A landlocked piece the re-cuts left behind (a site corner past the end of a deep lot, say) joins the lot it shares
     // the longest line with, where that lot has no more faults with it than without (SPEC 7.3: no orphan piece).
-    const lotFaultsOf = (b: Built, polygon: Polygon) => lotFaults({ ...b.lot, polygon, envelope: b.envelope().envelope }, input.row, {}, relief).length;
+    const lotFaultsOf = (b: Built, polygon: Polygon) => lotFaults({ ...b.lot, polygon, envelope: b.envelope().envelope }, input.row, {}, relief).length + (pastExact(b, polygon) ? 1 : 0);
     if (!defer) for (const r of [...rest]) {
       const q = despike(r.q), area = q.outer.length < 3 ? 0 : polygonArea(q);
       if (area < LATTICE_CRUMB || openSpaceUse(q, rowUnion, openSpace) || frontageOf(q, rowUnion) >= openSpace.accessWidth || backsOntoEdge(q)) continue;

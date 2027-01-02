@@ -14,7 +14,7 @@ import { cellsOfPlan } from './lotEdits.ts';
 import { finishedPlan } from './heldDesigns.ts';
 import { computeFabric, layoutRequest, type FabricResult, type PlacedLot } from './subdivide.ts';
 import type { RoadResult } from '../generators/roads/index.ts';
-import { landPast } from '../generators/lots/depth.ts';
+import { PAST, pastStreets } from '../generators/lots/depth.ts';
 import { noHouseFits } from './planEvaluation.ts';
 import { leastPlanDepth } from '../principles/houses.ts';
 import { mostGain, nearer, sizeCost, spreadOf, type Sized } from '../principles/lotSize.ts';
@@ -179,10 +179,9 @@ export function changedLots(a: Plan, b: Plan): { a: Sized[]; b: Sized[] } {
   const only = (p: Plan, q: Plan) => { const has = new Set(q.fabric.lots.map(outline)); return p.fabric.lots.filter((l) => !has.has(outline(l))).map((l) => sizedOf(l, p.doc)); };
   return { a: only(a, b), b: only(b, a) };
 }
-/** The land of a lot farther than a depth from its own front and from every street (m2). A lot wider at the back than its front line is not deeper for it. */
-const beyond = (l: PlacedLot, p: Plan, most: number): number => { const past = landPast(l, most); return totalArea(past) > 1 ? totalArea(difference(past, offsetRound(p.roads.row, most + 0.05, 0.05))) : 0; };
+const beyond = (l: PlacedLot, p: Plan, most: number): number => pastStreets(l, p.roads.row, most);
 /** Lots with land past a depth the person fixed, but for those they drew (SPEC 27.A2). */
-export const pastFixed = (p: Plan, drawn: readonly string[] = []): number => { const most = fixedDepth(p.doc); return most === null ? 0 : p.fabric.lots.filter((l) => !l.accepted && !(l.hand && drawn.includes(l.hand)) && beyond(l, p, most) > 1).length; };
+export const pastFixed = (p: Plan, drawn: readonly string[] = []): number => { const most = fixedDepth(p.doc); return most === null ? 0 : p.fabric.lots.filter((l) => !l.accepted && !(l.hand && drawn.includes(l.hand)) && beyond(l, p, most) > PAST).length; };
 /** Which of two plans of one site is better: fewest lots past a depth the person fixed, then fewest failures (a lot that breaks a rule, has no street or holds no house, and a piece of land left), then the least land left, then the least land in lots too deep for their front, then the least land added to a pond or a school, which takes land only as a last resort (SPEC 27.B2), then the lots that differ nearer the size they want. The one comparison every choice here is made by. */
 export const lessOf = (a: Allocated, b: Allocated, /** Off while land is still being placed: those steps move lot lines one at a time, and the rows are cut to the limit after them. */ slim = true): boolean => {
   const rank = (x: Allocated) => [pastFixed(x.plan), x.now.failing + x.now.noStreet + empty(x.plan.fabric) + unallocated(x.plan.fabric).length, Math.round(x.now.land), slim ? deeper(x.plan.fabric) : 0, Math.round([...kept(x.plan).values()].reduce((n, k) => n + (LAST.has(k.use) ? k.joined : 0), 0))], d = rank(a).reduce((n, v, i) => n || v - rank(b)[i]!, 0); if (d) return d < 0;
